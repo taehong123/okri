@@ -464,3 +464,5 @@ Web-only settings and additive external MCP tools persist scope, timing, safe co
 - 2026-11-25: Period comparisons use shared web and MCP calculation. Mobile v1 payloads remain unchanged. Native comparison chips are deferred.
 
 - 2026-11-27: Gantt timeline navigation and presentation are web-only. Native Gantt presentation parity is deferred. Frozen mobile v1 APIs and scheduling semantics are unchanged.
+
+- 2026-11-30: Priority then due date is the default order for web Project and Task lists, My Work, OKR execution rows and Gantt. User-selected sort remains available. Native UI ordering is deferred; native v1 API and data remain unchanged.

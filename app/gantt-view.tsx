@@ -2,6 +2,7 @@
 
 import { Check, ChevronDown, ChevronLeft, ChevronRight, Diamond, FolderKanban } from "lucide-react";
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { comparePriorityThenDue } from "@/lib/my-work-sort";
 import { displayDate, getClientLocale, messageValue, t, useLanguage } from "@/lib/client-language";
 
 type GanttStatus = "backlog" | "todo" | "policy_discussion" | "in_progress" | "developing" | "development_done" | "done" | "blocked" | "archived";
@@ -13,6 +14,7 @@ type GanttItem = {
   status: GanttStatus;
   progress: number;
   dueDate: string | null;
+  priority: "low" | "medium" | "high" | "urgent";
   assignments: Array<{ role: string; displayName: string }>;
 };
 
@@ -106,12 +108,7 @@ export default function GanttView({ items, onOpenProject, onOpenTask }: GanttVie
   const [zoom, setZoom] = useState<Zoom>("fortnight");
   const [anchor, setAnchor] = useState(today);
   const projects = useMemo(() => items.filter((item) => item.kind === "project")
-    .sort((left, right) => {
-      const leftOverdue = Boolean(left.dueDate && left.dueDate < todayIso && !isComplete(left.status));
-      const rightOverdue = Boolean(right.dueDate && right.dueDate < todayIso && !isComplete(right.status));
-      if (leftOverdue !== rightOverdue) return leftOverdue ? -1 : 1;
-      return (left.dueDate ?? "9999-12-31").localeCompare(right.dueDate ?? "9999-12-31") || left.title.localeCompare(right.title);
-    }), [items, todayIso]);
+    .sort(comparePriorityThenDue), [items]);
   const tasksByProject = useMemo(() => {
     const result = new Map<string, GanttItem[]>();
     for (const task of items.filter((item) => item.kind === "task" && item.parentId)) {
@@ -119,7 +116,7 @@ export default function GanttView({ items, onOpenProject, onOpenTask }: GanttVie
       tasks.push(task);
       result.set(task.parentId!, tasks);
     }
-    for (const tasks of result.values()) tasks.sort((left, right) => (left.dueDate ?? "9999-12-31").localeCompare(right.dueDate ?? "9999-12-31") || left.title.localeCompare(right.title));
+    for (const tasks of result.values()) tasks.sort(comparePriorityThenDue);
     return result;
   }, [items]);
   const scrollRef = useRef<HTMLDivElement>(null);

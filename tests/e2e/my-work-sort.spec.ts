@@ -101,6 +101,9 @@ test("my work sorts instantly within Task and Project while preserving filters a
   await page.goto("/?view=my_work");
   const due = page.getByRole("button", { name: "기한순", exact: true });
   const priority = page.getByRole("button", { name: "우선순위순", exact: true });
+  await expect(priority).toHaveAttribute("aria-pressed", "true");
+  await expect(rows(page, "Task").first()).toHaveText("Task urgent");
+  await due.click();
   await expect(due).toHaveAttribute("aria-pressed", "true");
   await expect(rows(page, "Task")).toHaveText(["Task overdue", "Task today high", "Task stable A", "Task stable B", "Task today low", "Task later", longTitle, "Task urgent"]);
   await expect(rows(page, "Project")).toHaveText(["Project earlier", "Project later"]);
@@ -137,18 +140,35 @@ test("my work sorts instantly within Task and Project while preserving filters a
 test("sort preference survives navigation and reload and stays scoped to workspace and member", async ({ page }) => {
   const { setScope } = await setup(page);
   await page.goto("/?view=my_work");
-  await page.getByRole("button", { name: "우선순위순", exact: true }).click();
+  await page.getByRole("button", { name: "기한순", exact: true }).click();
   await page.reload();
-  await expect(page.getByRole("button", { name: "우선순위순", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "기한순", exact: true })).toHaveAttribute("aria-pressed", "true");
   setScope("different-workspace", "sort-member");
   await page.reload();
-  await expect(page.getByRole("button", { name: "기한순", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "우선순위순", exact: true })).toHaveAttribute("aria-pressed", "true");
   setScope("sort-workspace", "different-member");
   await page.reload();
-  await expect(page.getByRole("button", { name: "기한순", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "우선순위순", exact: true })).toHaveAttribute("aria-pressed", "true");
   setScope("sort-workspace", "sort-member");
   await page.reload();
-  await expect(page.getByRole("button", { name: "우선순위순", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "기한순", exact: true })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("project, task and Gantt rows use priority before due dates", async ({ page }) => {
+  await setup(page);
+  await page.goto("/?view=work");
+  await page.getByRole("tab", { name: "카드", exact: true }).click();
+  const projects = page.locator(".project-card-list .project-item-title");
+  await expect(projects).toHaveText(["Project later", "Project earlier"]);
+  await page.getByRole("button", { name: "Project 정렬" }).click();
+  await page.getByRole("option", { name: "마감 임박순" }).click();
+  await expect(projects).toHaveText(["Project earlier", "Project later"]);
+  await page.goto("/?view=inbox");
+  await expect(page.locator(".task-list-open b").first()).toHaveText("Task unassigned");
+  await page.goto("/?view=gantt");
+  await expect(page.locator(".gantt-project-label .gantt-title b")).toHaveText(["Project later", "Project earlier"]);
+  await page.locator(".gantt-project-label").filter({ hasText: "Project later" }).locator(".gantt-expand").click();
+  await expect(page.locator(".gantt-task-label .gantt-title b").first()).toHaveText("Task unassigned");
 });
 
 test("storage failure does not prevent sorting and narrow screens retain date and priority", async ({ page }, testInfo) => {
