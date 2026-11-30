@@ -20,6 +20,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { comparePriorityThenDue } from "@/lib/my-work-sort";
 import { t , apiError , messageValue } from "@/lib/client-language";
 import { KrMetricsProvider, KrMetricDetails, KrTrendSummary, useKrMetricData } from "./kr-metric-graph";
 
@@ -104,6 +105,8 @@ export type OkrExecutionItem = {
   title: string;
   status: ItemStatus | "archived";
   progress: number;
+  priority?: "low" | "medium" | "high" | "urgent";
+  dueDate?: string | null;
   sortOrder: number;
   createdAt: string;
   updatedAt: string;
@@ -310,7 +313,7 @@ export function OkrFileSurface({
       if (completed.has(project.status) && !hasIncompleteTasks) continue;
       projectsByInitiative.set(project.parentId, [...(projectsByInitiative.get(project.parentId) ?? []), project]);
     }
-    for (const rows of [...tasksByProject.values(), ...projectsByInitiative.values()]) rows.sort(compareExecutionItems);
+    for (const rows of [...tasksByProject.values(), ...projectsByInitiative.values()]) rows.sort((left, right) => comparePriorityThenDue(left, right) || compareExecutionItems(left, right));
     return { projectsByInitiative, tasksByProject };
   }, [executionItems]);
 

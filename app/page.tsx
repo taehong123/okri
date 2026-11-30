@@ -94,7 +94,7 @@ import { ChatAiUsage } from "./ai-usage-meter";
 import { aiUsageLimitMessage } from "@/lib/ai-usage";
 import { invalidateAiUsage, type AiUsageScope } from "@/lib/ai-usage-client";
 import { parseAssistantCommand } from "@/lib/assistant-command";
-import { readMyWorkSort, saveMyWorkSort, sortMyWorkItems, type MyWorkSort } from "@/lib/my-work-sort";
+import { comparePriorityThenDue, readMyWorkSort, saveMyWorkSort, sortMyWorkItems, type MyWorkSort } from "@/lib/my-work-sort";
 import { DEFAULT_THEME, THEME_STORAGE_KEY, isThemeMode, themeColorScheme, type ThemeMode } from "@/lib/themes";
 import { ThemePicker } from "./theme-picker";
 import LanguageSettings from "./language-settings";
@@ -3201,7 +3201,6 @@ function TaskDatabase({ items, allItems, properties, values, hiddenProperties, d
   const weekDate = new Date();
   weekDate.setDate(weekDate.getDate() + 7);
   const weekEnd = `${weekDate.getFullYear()}-${String(weekDate.getMonth() + 1).padStart(2, "0")}-${String(weekDate.getDate()).padStart(2, "0")}`;
-  const priorityRank: Record<Priority, number> = { low: 1, medium: 2, high: 3, urgent: 4 };
   const visible = items
     .filter((entry) => entry.title.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))
     .filter((entry) => statusFilter === "all" || entry.status === statusFilter)
@@ -3210,9 +3209,9 @@ function TaskDatabase({ items, allItems, properties, values, hiddenProperties, d
     .filter((entry) => dueFilter === "all" || dueFilter === "none" ? dueFilter === "all" || !entry.dueDate : dueFilter === "overdue" ? Boolean(entry.dueDate && entry.dueDate < today) : Boolean(entry.dueDate && entry.dueDate >= today && entry.dueDate <= weekEnd))
     .sort((left, right) => sort === "recent" ? right.updatedAt.localeCompare(left.updatedAt)
       : sort === "due" ? (left.dueDate ?? "9999-12-31").localeCompare(right.dueDate ?? "9999-12-31")
-      : sort === "priority" ? priorityRank[right.priority] - priorityRank[left.priority]
+      : sort === "priority" ? comparePriorityThenDue(left, right)
       : sort === "name" ? left.title.localeCompare(right.title, "ko")
-      : items.indexOf(left) - items.indexOf(right));
+      : comparePriorityThenDue(left, right));
   const deletableVisible = visible.filter(canDeleteItem);
   const selectedVisibleCount = deletableVisible.filter((entry) => selectedItemIds.has(entry.id)).length;
 
@@ -3423,7 +3422,7 @@ function ProjectPageView({ project, docked = false, onPropertiesSaved, allItems,
   const customProperties = activeProperties.filter((property) => !property.systemKey);
   const visibleProperties = customProperties.filter((property) => !hiddenPropertyIds.includes(property.id));
   const systemProperties = new Map(properties.filter((property) => property.systemKey).map((property) => [property.systemKey!, property]));
-  const linkedTasks = allItems.filter((entry) => entry.kind === "task" && entry.parentId === project.id && !entry.archivedAt);
+  const linkedTasks = sortMyWorkItems(allItems.filter((entry) => entry.kind === "task" && entry.parentId === project.id && !entry.archivedAt), "priority");
   const deletableLinkedTasks = linkedTasks.filter(canDeleteItem);
 
   useEffect(() => { progressBotRefreshHandler.current = onItemsRefresh; }, [onItemsRefresh]);
@@ -5938,7 +5937,7 @@ function TicketDetailPanel({ ticket, tasks, teamMembers, readOnly, canDelete, on
   const [newTaskTitle, setNewTaskTitle] = useState("");
   const [assigneeId, setAssigneeId] = useState(() => teamMembers.find((member) => member.isCurrent)?.id ?? "");
   const [savingTask, setSavingTask] = useState(false);
-  const linkedTasks = tasks.filter((task) => task.parentId === ticket.id);
+  const linkedTasks = sortMyWorkItems(tasks.filter((task) => task.parentId === ticket.id), "priority");
   const completedTasks = linkedTasks.filter((task) => isCompletedStatus(task.status)).length;
   const properties: DocumentProperty[] = [
     { key: "status", label: t("상태"), value: ticketStatusLabel(ticket.status), primary: true },
@@ -6016,7 +6015,7 @@ function TaskListView({ items, allItems, routines, onOpenTask, onPatch, canDelet
         {orphanedIds.length > 0 && <button className="orphan-task-select" onClick={() => onSelectItems(orphanedIds)}><AlertTriangle size={13} />{t("연결 끊긴 Task")}{t("{count}개 선택", { count: orphanedIds.length })}</button>}
         <button className="task-selection-delete" disabled={!selectedTaskCount || trashing} onClick={onTrashSelected}><Trash2 size={13} />{trashing ? t("이동 중") : t("선택 삭제")}</button>
       </div>}
-      {items.map((entry) => {
+      {sortMyWorkItems(items, "priority").map((entry) => {
         const parent = entry.parentId ? byId.get(entry.parentId) : undefined;
         const routine = entry.routineId ? routines.find((row) => row.id === entry.routineId) : undefined;
         const relation = routine?.systemKey === "general" ? "General 수집함" : routine ? `Routine · ${routine.title}` : parent?.kind === "project" ? `Project · ${parent.title}` : parent?.kind === "ticket" ? `Ticket · ${parent.title}` : "연결 끊김";

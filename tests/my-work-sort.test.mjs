@@ -46,15 +46,16 @@ test("preferences are scoped to workspace and member and reject unknown saved mo
   const original = globalThis.window;
   globalThis.window = { localStorage: { getItem: (key) => data.get(key) ?? null, setItem: (key, value) => data.set(key, value) } };
   try {
-    assert.equal(readMyWorkSort("w1", "m1"), "due");
+    assert.equal(readMyWorkSort("w1", "m1"), "priority");
     saveMyWorkSort("w1", "m1", "priority");
     assert.equal(readMyWorkSort("w1", "m1"), "priority");
-    assert.equal(readMyWorkSort("w2", "m1"), "due");
-    assert.equal(readMyWorkSort("w1", "m2"), "due");
+    assert.equal(readMyWorkSort("w2", "m1"), "priority");
+    assert.equal(readMyWorkSort("w1", "m2"), "priority");
     saveMyWorkSort("w1", "m2", "due");
+    assert.equal(readMyWorkSort("w1", "m2"), "due");
     assert.equal(readMyWorkSort("w1", "m1"), "priority");
     data.set(myWorkSortStorageKey("w1", "m1"), "unexpected");
-    assert.equal(readMyWorkSort("w1", "m1"), "due");
+    assert.equal(readMyWorkSort("w1", "m1"), "priority");
     assert.equal(myWorkSortStorageKey("", "m1"), null);
     assert.equal(myWorkSortStorageKey("w1", ""), null);
     const size = data.size;
@@ -79,13 +80,28 @@ test("the OKRI preference key migrates from the legacy OKRPTR key", () => {
   }
 });
 
+test("legacy due preference is retained on migration and current choice takes precedence", () => {
+  const data = new Map([["okrptr.my-work-sort:w1:m1", "due"]]);
+  const original = globalThis.window;
+  globalThis.window = { localStorage: { getItem: (key) => data.get(key) ?? null, setItem: (key, value) => data.set(key, value) } };
+  try {
+    assert.equal(readMyWorkSort("w1", "m1"), "due");
+    assert.equal(data.get("okri.my-work-sort:w1:m1"), "due");
+    saveMyWorkSort("w1", "m1", "priority");
+    assert.equal(readMyWorkSort("w1", "m1"), "priority");
+  } finally {
+    if (original === undefined) delete globalThis.window;
+    else globalThis.window = original;
+  }
+});
+
 test("server rendering and blocked storage fall back without throwing", () => {
-  assert.equal(readMyWorkSort("w", "m"), "due");
+  assert.equal(readMyWorkSort("w", "m"), "priority");
   assert.doesNotThrow(() => saveMyWorkSort("w", "m", "priority"));
   const original = globalThis.window;
   globalThis.window = { get localStorage() { throw new Error("Storage blocked"); } };
   try {
-    assert.equal(readMyWorkSort("w", "m"), "due");
+    assert.equal(readMyWorkSort("w", "m"), "priority");
     assert.doesNotThrow(() => saveMyWorkSort("w", "m", "priority"));
   } finally {
     if (original === undefined) delete globalThis.window;
