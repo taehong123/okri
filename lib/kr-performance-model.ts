@@ -46,6 +46,9 @@ export type Entry = {
   periodStart?: string | null;
   periodEnd?: string | null;
   sourceKey?: string;
+  sourceSystem?: string;
+  sourceUpdatedAt?: string | null;
+  purpose?: "actual" | "forecast";
   effectKey?: string;
   evidenceUrl?: string | null;
   numerator?: number;
@@ -250,12 +253,16 @@ export function ruleAt<T>(rules: Version<T>[], date: string) {
 function chronological<T extends Version<unknown>>(rows: T[]) {
   return rows.slice().sort((a, b) => a.effectiveDate.localeCompare(b.effectiveDate) || a.revision - b.revision);
 }
-export function metricProgress(value: number | null, rule: MeasurementRule) {
+export function metricAchievement(value: number | null, rule: MeasurementRule) {
   if (value === null) return null;
-  const progress = rule.progressBasis === "target"
+  const ratio = rule.progressBasis === "target"
     ? rule.direction === "increase" ? value / rule.target : value <= rule.target ? 1 : rule.target / value
     : (value - rule.baseline) / (rule.target - rule.baseline);
-  return Math.max(0, Math.min(100, Math.round(100 * progress)));
+  return 100 * ratio;
+}
+export function metricProgress(value: number | null, rule: MeasurementRule) {
+  const achievement = metricAchievement(value, rule);
+  return achievement === null ? null : Math.max(0, Math.min(100, Math.round(achievement)));
 }
 function endForGrain(date: string, grain: Grain) {
   return grain === "day" ? date : grain === "week" ? shiftDate(weekStart(date), 6) : monthEnd(date);
@@ -325,7 +332,7 @@ export function scheduledOccurrences(data: Data, asOf: string, now: Date) {
 }
 
 function materialize(data: Data, rules: Version<MeasurementRule>[], asOf: string, now: Date) {
-  const entries = data.entries.flatMap(row => row.date && row.date <= asOf && !row.cancelled ? [{ ...row, date: row.date }] : []);
+  const entries = data.entries.flatMap(row => row.date && row.date <= asOf && !row.cancelled && row.purpose !== "forecast" ? [{ ...row, date: row.date }] : []);
   const overrides = new Set(entries.filter(row => row.projectId && !row.sourceKey).map(row => row.projectId + "/" + row.date));
   const scheduled = (data.occurrences ?? scheduledOccurrences(data, asOf, now))
     .filter(row => row.date <= asOf && !overrides.has(row.id));
@@ -457,7 +464,7 @@ export function aggregatePerformance(data: Data, options: { asOf: string; range?
   };
   const lifetime = run(effective, options.asOf, first, options.asOf);
   return { asOf: options.asOf, grain: options.grain, includeEstimates: options.includeEstimates,
-    rule: effective, evaluation, range, current: { ...detail(current), progress: metricProgress(current.value, effective.value) },
+    rule: effective, evaluation, range, current: { ...detail(current), progress: metricProgress(current.value, effective.value), achievementRate: metricAchievement(current.value, effective.value) },
     selected: { ...detail(selected), rule: selectedRule ?? null }, lifetime: detail(lifetime),
     points, records: selected.records };
 }

@@ -466,3 +466,5 @@ Web-only settings and additive external MCP tools persist scope, timing, safe co
 - 2026-11-27: Gantt timeline navigation and presentation are web-only. Native Gantt presentation parity is deferred. Frozen mobile v1 APIs and scheduling semantics are unchanged.
 
 - 2026-11-30: Priority then due date is the default order for web Project and Task lists, My Work, OKR execution rows and Gantt. User-selected sort remains available. Native UI ordering is deferred; native v1 API and data remain unchanged.
+
+- 2026-12-02: Shared web/MCP metric ledger adds source provenance, estimate/status filters, exclusion reasons, separate forecast snapshots and configured recurring forecasts. Legacy schedule MCP routes versioned KRs through the same performance service. Native v1 payloads remain unchanged; native ledger/forecast editors are deferred. No native store release is claimed.

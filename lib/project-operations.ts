@@ -35,13 +35,27 @@ export async function listProjectOperations(db: D1Database, owner: string, timez
     .all<{ id: string; title: string; buildStatus: string }>()).results;
   const page = projects.slice(0, limit);
   const operations = await operationHistory(db, owner, page.map(row => row.id));
+  const configured = (await db.prepare(`SELECT kind,subject_id,effective_date,value_json FROM kr_performance_changes
+    WHERE owner_id=? AND effective_date<=? AND kind IN ('rule','project','entry') ORDER BY effective_date,revision`)
+    .bind(owner, asOf).all<{kind:string;subject_id:string;effective_date:string;value_json:string}>()).results;
+  const rules = new Map<string, {mode:string}>(), entries = new Map<string, {projectId?:string;voided?:boolean;date?:string|null;evidenceUrl?:string;sourceKey?:string}>();
+  for (const row of configured) {
+    const data = JSON.parse(row.value_json);
+    if (row.kind === "project") rules.set(row.subject_id, data);
+    else if (row.kind === "rule") for (const adopted of data.adopted ?? []) rules.set(adopted.projectId, adopted.value);
+    else entries.set(row.subject_id, data);
+  }
   const items = page.map(project => {
     const versions = operations.get(project.id) ?? [];
     const active = ruleAt(versions, asOf);
     const value = active?.value ?? null;
     const freshness = (date: string | null | undefined) => !date ? "missing" :
       date < shiftDate(asOf, -(value?.reviewAfterDays ?? 30)) ? "stale" : "recent";
-    return { ...project, revision: Math.max(0, ...versions.map(v => v.revision)), operations: value,
+    const contribution = rules.get(project.id);
+    const sourceConfirmed = [...entries.values()].some(entry => entry.projectId === project.id && !entry.voided && entry.date && entry.date <= asOf && (entry.sourceKey || entry.evidenceUrl));
+    return { ...project, contributionConfigured: Boolean(contribution), sourceConfirmed,
+      measurementReadiness: !contribution ? "not_configured" : contribution.mode === "actual" && !sourceConfirmed ? "awaiting_source" : "configured",
+      revision: Math.max(0, ...versions.map(v => v.revision)), operations: value,
       effectiveDate: active?.effectiveDate ?? null, operationEvidence: freshness(value?.lastOperationCheck),
       useEvidence: freshness(value?.lastUseCheck), confirmationNeeded: !value || value.status === "needs_confirmation" ||
         freshness(value.lastOperationCheck) !== "recent" || freshness(value.lastUseCheck) !== "recent" };

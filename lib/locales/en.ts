@@ -3299,6 +3299,23 @@ const messages = {
 "현재 종료": "Current end",
 "비교": "Compare",
 "비교할 데이터가 없습니다. 기간을 확인해 주세요.": "No comparison data for these dates.",
+  "실적 달성률": "Actual achievement",
+  "월말 예상": "Month-end forecast",
+  "최근 예상값": "Latest forecast",
+  "마감 실적": "Closed-period actual",
+  "설정된 반복 기여 기준": "Based on configured recurring contributions",
+  "예상값 별도 보관": "Forecast kept separately",
+  "추정 제외": "Estimates excluded",
+  "적용 규칙 없음": "No applicable rule",
+  "단위 불일치": "Unit mismatch",
+  "측정 원천 불일치": "Measurement source mismatch",
+  "확인 근거로 대체": "Replaced by stronger evidence",
+  "집계 기준 제외": "Excluded by aggregation rule",
+  "반영 상태": "Inclusion status",
+  "실측·추정": "Measured or estimated",
+  "원천 최신 시각": "Latest source update",
+  "근거": "Evidence",
+  "기간 예상": "Period forecast",
 } as const;
 export default messages;
 export type MessageKey = keyof typeof messages;
