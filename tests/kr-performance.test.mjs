@@ -537,7 +537,7 @@ test("forecast snapshots use the latest value and never enter actual totals", as
   assert.equal(state.forecast.method, "latest_forecast_snapshot");
   const ledger = await service.listMetricEntries(f.db, "w", "kr", { status: "excluded" }, at("2026-11-05"));
   assert.equal(ledger.count, 3);
-  assert.ok(ledger.entries.every(row => row.exclusionReason === "forecast_only"));
+  assert.ok(ledger.entries.every(row => row.exclusionReason === "forecast_only" && row.isEstimate));
 });
 
 test("configured month-end forecast includes the open day, respects pauses and never posts future rows", async t => {

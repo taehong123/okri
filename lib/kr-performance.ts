@@ -307,7 +307,7 @@ export async function writePerformance(db: D1Database, actor: Actor, id: string,
         ? denominator > 0 ? (effectiveRule.ratioScale ?? 1) * numerator! / denominator : 0
         : amount(entry.value), isEstimate: bool(entry.isEstimate, false) };
       value = { date: undated ? null : effectiveDate, value: result.value, basis: textValue(entry.basis, 1000),
-        isEstimate: result.isEstimate, unit: effectiveRule.unit, input: effectiveRule.input, source: effectiveRule.source,
+        isEstimate: entry.purpose === "forecast" || result.isEstimate, unit: effectiveRule.unit, input: effectiveRule.input, source: effectiveRule.source,
         projectId, title, voided, evidenceUrl: evidenceUrl(entry.evidenceUrl),
         ...(sourceKey ? { sourceKey } : {}),
         ...(entry.sourceSystem ? { sourceSystem: textValue(entry.sourceSystem, 100) } : {}),
