@@ -3315,5 +3315,6 @@ const messages = {
   "실측·추정": "实测与估算",
   "원천 최신 시각": "来源最新更新时间",
   "근거": "依据",
+  "기간 예상": "期间预测",
 } satisfies Catalog;
 export default messages;

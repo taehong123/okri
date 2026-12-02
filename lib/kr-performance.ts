@@ -2,7 +2,7 @@ import { readMetricCalendar } from "./project-metric-schedules";
 import { dateOnly, localDate, ScheduleError, shiftDate } from "./project-metric-schedule-model";
 import { operationHistory } from "./project-operations";
 import { activeOperations, aggregatePerformance, amount, bool, choice, evaluationRange, evidenceUrl, formulaInput, formulaValue,
-  PerformanceError, projectRuleInput, record, ruleAt, scheduledOccurrences, metricProgress,
+  PerformanceError, projectRuleInput, record, ruleAt, scheduledOccurrences, metricProgress, metricAchievement,
   ruleInput, textValue, validateRange, type ApiSample, type Data, type Entry, type Grain, type Measurement, type MeasurementRule, type ProjectRule, type Version } from "./kr-performance-model";
 
 type Actor = { ownerId: string; userId: string; role: string; oauthScopes?: string };
@@ -666,10 +666,10 @@ function metricForecast(data: Data, performance: NonNullable<ReturnType<typeof a
     row.date <= asOf && row.date >= evaluation.start && row.unit === rule.unit)
     .sort((a, b) => a.date!.localeCompare(b.date!) || a.recordedAt.localeCompare(b.recordedAt));
   const latest = snapshots.at(-1);
-  if (latest) return { value: latest.value, progress: metricProgress(latest.value, rule), unit: rule.unit,
+  if (latest) return { value: latest.value, progress: metricProgress(latest.value, rule), achievementRate: metricAchievement(latest.value, rule), unit: rule.unit,
     method: "latest_forecast_snapshot", asOf, through: evaluation.end, sourceUpdatedAt: latest.sourceUpdatedAt ?? latest.recordedAt, isEstimate: true };
   if (rule.period !== "monthly" || rule.aggregation !== "sum" || rule.input !== "events" || current.value === null) return null;
-  if (asOf >= evaluation.end) return { value: current.value, progress: current.progress, unit: rule.unit,
+  if (asOf >= evaluation.end) return { value: current.value, progress: current.progress, achievementRate: current.achievementRate, unit: rule.unit,
     method: "closed_period", asOf, through: evaluation.end, sourceUpdatedAt: null, isEstimate: current.hasEstimates };
   if (rule.source !== "projects" || !data.projects.length) return null;
   // Only configured future recurrences are forecast. Throughput/unknown usage is never invented.
@@ -677,7 +677,7 @@ function metricForecast(data: Data, performance: NonNullable<ReturnType<typeof a
   const postedIds = new Set((data.occurrences ?? scheduledOccurrences(data, asOf, now)).map(row => row.id));
   const future = scheduledOccurrences(data, evaluation.end, futureNow).filter(row => row.date >= asOf && row.date <= evaluation.end && !postedIds.has(row.id));
   const value = current.value + future.reduce((sum, row) => sum + row.value, 0);
-  return { value, progress: metricProgress(value, rule), unit: rule.unit, method: "configured_recurrences",
+  return { value, progress: metricProgress(value, rule), achievementRate: metricAchievement(value, rule), unit: rule.unit, method: "configured_recurrences",
     asOf, through: evaluation.end, sourceUpdatedAt: null, isEstimate: true };
 }
 

@@ -65,9 +65,9 @@ export default function KrPerformanceChart({ keyResultId, refreshToken, displayS
       <small>{periodLabel(rule)} · {aggregationLabel(rule)} · {evaluation.start} – {evaluation.end}</small>
       {current.hasEstimates && <small>{t("추정 포함")}</small>}
     </div>
-    <p className="perf-meta">{t("실적 달성률")} {current.progress === null ? "—" : `${Math.round(current.progress)}%`}
-      {state.forecast && <> · {t("월말 예상")} {fmt(state.forecast.value, state.forecast.unit)}
-        {state.forecast.progress !== null && <> ({Math.round(state.forecast.progress)}%)</>}
+    <p className="perf-meta">{t("실적 달성률")} {current.progress === null ? "—" : `${Math.round(current.achievementRate ?? current.progress)}%`}
+      {state.forecast && <> · {rule.period === "monthly" ? t("월말 예상") : t("기간 예상")} {fmt(state.forecast.value, state.forecast.unit)}
+        {state.forecast.progress !== null && <> ({Math.round(state.forecast.achievementRate ?? state.forecast.progress)}%)</>}
         {" · "}{state.forecast.method === "latest_forecast_snapshot" ? t("최근 예상값") : state.forecast.method === "closed_period" ? t("마감 실적") : t("설정된 반복 기여 기준")}</>}
     </p>
     <MetricComparisons keyResultId={keyResultId} asOf={result.asOf} includeEstimates={query.includeEstimates} refreshToken={refreshToken}/>

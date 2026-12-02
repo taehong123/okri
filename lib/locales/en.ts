@@ -3315,6 +3315,7 @@ const messages = {
   "실측·추정": "Measured or estimated",
   "원천 최신 시각": "Latest source update",
   "근거": "Evidence",
+  "기간 예상": "Period forecast",
 } as const;
 export default messages;
 export type MessageKey = keyof typeof messages;

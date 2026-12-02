@@ -560,3 +560,14 @@ test("legacy-named schedule tools can update managed rules with conflict checks"
   assert.equal(result.revision, 2);
   await assert.rejects(service.saveManagedProjectSchedule(f.db, actor, "p", { expected_revision: "1", request_id: "stale" }), /performance_revision_conflict/);
 });
+
+
+test("achievement retains over-target precision while progress bars remain capped", async t => {
+  const f = dataFixture(t);
+  await f.write(change("rule", { ...krRule, source: "manual", progressBasis: "target" }, "2026-11-01", 0), "2026-11-01");
+  await service.bulkUpsertMetricEntries(f.db, actor, "kr", { expectedRevision: 1, requestId: "over-target", reason: "Confirmed volume",
+    entries: [{ sourceKey: "volume", occurredOn: "2026-11-02", value: 123.45, basis: "Verified" }] }, at("2026-11-03"));
+  const state = await f.state("2026-11-03");
+  assert.equal(state.performance.current.progress, 100);
+  assert.ok(Math.abs(state.performance.current.achievementRate - 123.45) < 1e-9);
+});

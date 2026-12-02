@@ -3315,5 +3315,6 @@ const messages = {
   "실측·추정": "実測・推定",
   "원천 최신 시각": "データ元の最終更新",
   "근거": "根拠",
+  "기간 예상": "期間予測",
 } satisfies Catalog;
 export default messages;

@@ -3315,5 +3315,6 @@ const messages = {
   "실측·추정": "Medido o estimado",
   "원천 최신 시각": "Última actualización del origen",
   "근거": "Evidencia",
+  "기간 예상": "Previsión del período",
 } satisfies Catalog;
 export default messages;
