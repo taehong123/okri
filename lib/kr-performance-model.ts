@@ -46,6 +46,9 @@ export type Entry = {
   periodStart?: string | null;
   periodEnd?: string | null;
   sourceKey?: string;
+  sourceSystem?: string;
+  sourceUpdatedAt?: string | null;
+  purpose?: "actual" | "forecast";
   effectKey?: string;
   evidenceUrl?: string | null;
   numerator?: number;
@@ -325,7 +328,7 @@ export function scheduledOccurrences(data: Data, asOf: string, now: Date) {
 }
 
 function materialize(data: Data, rules: Version<MeasurementRule>[], asOf: string, now: Date) {
-  const entries = data.entries.flatMap(row => row.date && row.date <= asOf && !row.cancelled ? [{ ...row, date: row.date }] : []);
+  const entries = data.entries.flatMap(row => row.date && row.date <= asOf && !row.cancelled && row.purpose !== "forecast" ? [{ ...row, date: row.date }] : []);
   const overrides = new Set(entries.filter(row => row.projectId && !row.sourceKey).map(row => row.projectId + "/" + row.date));
   const scheduled = (data.occurrences ?? scheduledOccurrences(data, asOf, now))
     .filter(row => row.date <= asOf && !overrides.has(row.id));

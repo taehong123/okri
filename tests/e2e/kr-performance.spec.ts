@@ -36,6 +36,15 @@ test("Data saves effective-dated rules and OKR shows the same period and Project
       kind: body.kind, revision: i + 1, effectiveDate, recordedAt, reason: body.reason, before: null, after: body.value,
       affected: { from: effectiveDate, through: null, periods: [] },
     })), nextRevision: null });
+    if (params.get("view") === "ledger") {
+      const entries = [{ id: "source:known", date: "2026-11-18", title: "Verified source", value: 1.6333333333333333, unit: "시간", isEstimate: true,
+        status: "applied", exclusionReason: null, basis: "49 × 2 / 60", evidenceUrl: "https://example.com/evidence" },
+        { id: "source:unknown", date: null, title: "Unknown date", value: 2, unit: "시간", isEstimate: true,
+          status: "undated", exclusionReason: "occurrence_date_unknown", basis: "Date missing" }]
+        .filter(row => !params.get("status") || row.status === params.get("status"))
+        .filter(row => !params.has("isEstimate") || String(row.isEstimate) === params.get("isEstimate"));
+      return json(route, { revision, asOf, count: entries.length, entries, nextOffset: null, sourceUpdatedAt: recordedAt });
+    }
     return json(route, { keyResult: kr, revision, timezone: "Asia/Seoul", asOf,
       configuration: { rules: revision ? [updatedRule()] : [], projects }, performance: performance(params) });
   });
@@ -86,6 +95,15 @@ test("Data saves effective-dated rules and OKR shows the same period and Project
   await expect(graph.locator(".kr-history-point")).toHaveCount(1);
   await graph.getByLabel("추정 포함").uncheck();
   await expect(graph.locator(".kr-inline-values b")).toHaveText("0시간");
+
+  await graph.getByText("실적 원장", { exact: true }).click();
+  await expect(graph.getByText("49 × 2 / 60", { exact: false })).toBeVisible();
+  await expect(graph.getByRole("link", { name: "근거", exact: true })).toHaveAttribute("href", "https://example.com/evidence");
+  await graph.getByRole("combobox", { name: "반영 상태", exact: true }).selectOption("undated");
+  await expect(graph.getByText("Unknown date", { exact: true })).toBeVisible();
+  await expect(graph.getByText("Verified source", { exact: true })).toHaveCount(0);
+  await graph.getByRole("combobox", { name: "실측·추정", exact: true }).selectOption("false");
+  await expect(graph.getByText("Unknown date", { exact: true })).toHaveCount(0);
 
   for (const width of [320, 390, 1440, 3840]) {
     await page.setViewportSize({ width, height: 900 });

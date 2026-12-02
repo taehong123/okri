@@ -9,7 +9,7 @@ import { registerDailyReportTools } from "@/lib/mcp-daily-reports";
 import { registerKrPerformanceTools } from "@/lib/mcp-kr-performance";
 import { formatMetricValue } from "@/lib/kr-metric-display-format";
 import { listCurrentKrMetrics } from "@/lib/kr-data-sources";
-import { hasPerformanceRule, readProjectPeriodContribution } from "@/lib/kr-performance";
+import { hasPerformanceRule, readProjectPeriodContribution, saveManagedProjectSchedule } from "@/lib/kr-performance";
 import { registerContributionScheduleTools } from "@/lib/mcp-contribution-schedules";
 import {
   createClient,
@@ -426,7 +426,7 @@ export async function createOkriServer(authorization: RequestAuthorization, orig
   const { ownerId } = authorization;
   const rules = await getWorkspaceRules(ownerId);
   const server = new McpServer(
-    { name: "okri", version: "0.14.0" },
+    { name: "okri", version: "0.15.0" },
     {
       instructions:
         [
@@ -2138,7 +2138,8 @@ export async function createOkriServer(authorization: RequestAuthorization, orig
 
   registerDataConnectionTools(server, env.DB, authorization);
   registerContributionScheduleTools(server, env.DB, authorization, krId => hasPerformanceRule(env.DB, authorization.ownerId, krId),
-    (krId, projectId) => readProjectPeriodContribution(env.DB, authorization.ownerId, krId, projectId));
+    (krId, projectId) => readProjectPeriodContribution(env.DB, authorization.ownerId, krId, projectId),
+    (projectId, input) => saveManagedProjectSchedule(env.DB, authorization, projectId, input));
   registerKrPerformanceTools(server, env.DB, authorization);
   registerDailyReportTools(server, env.DB, authorization);
   registerWorkspaceInviteTools(server, env.DB, authorization);

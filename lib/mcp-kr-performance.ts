@@ -29,6 +29,8 @@ const formula = z.discriminatedUnion("kind", [
 const entry = z.object({
   occurredOn: date.nullable(), projectId: id.nullable().optional(), periodStart: date.nullable().optional(),
   periodEnd: date.nullable().optional(), effectKey: id.optional(), unit: z.string().max(24).optional(),
+  sourceSystem: z.string().max(100).optional(), sourceUpdatedAt: z.string().datetime().nullable().optional(),
+  purpose: z.enum(["actual", "forecast"]).optional(),
   value: z.number().optional(), numerator: z.number().optional(), denominator: z.number().optional(),
   formula: formula.nullable().optional(), isEstimate: z.boolean().optional(), basis: z.string().min(1).max(1000),
   evidenceUrl: z.string().max(2000).nullable().optional(),
@@ -110,6 +112,7 @@ export function registerKrPerformanceTools(server: McpServer, db: D1Database, au
   }
 
   server.registerTool("get_metric_comparisons", {
+    outputSchema: z.object({}).passthrough(),
     description: "Compare available daily, weekly, monthly and year-over-year periods or two custom periods using the same calculation as the web. Numeric fields are exact and display contains formatted labels.",
     inputSchema: { key_result_id: id.optional(), project_id: id.optional(), as_of: date.optional(), include_estimates: z.boolean().optional(),
       current: z.object({ start: date, end: date }).optional(), previous: z.object({ start: date, end: date }).optional(), locale: localeSchema },
@@ -124,11 +127,13 @@ export function registerKrPerformanceTools(server: McpServer, db: D1Database, au
   }));
 
   server.registerTool("get_kr_metric_display", {
+    outputSchema: z.object({}).passthrough(),
     description: "Read a KR's presentation preference and effective increment. Numeric current/target values are exact; display contains the localized labels. Hour units default to 0.5.",
     inputSchema: { key_result_id: id, locale: localeSchema }, annotations: read,
   }, input => operation(() => krDisplay(input.key_result_id, input.locale)));
 
   server.registerTool("set_kr_metric_display", {
+    outputSchema: z.object({}).passthrough(),
     description: "Set display-only rounding for one KR. Choose default, exact, or increment. For increment supply a number with up to six decimal places in the KR's existing unit. Read the current revision first.",
     inputSchema: { key_result_id: id, mode: z.enum(METRIC_DISPLAY_MODES), increment: z.number().positive().nullable().optional(),
       expected_revision: z.number().int().nonnegative(), locale: localeSchema }, annotations: { ...write, idempotentHint: true },
@@ -140,6 +145,7 @@ export function registerKrPerformanceTools(server: McpServer, db: D1Database, au
   }));
 
   server.registerTool("get_kr_measurement_rule", {
+    outputSchema: z.object({}).passthrough(),
     description: "Read the current workspace KR's measurement rule versions, current evaluation and optimistic revision.",
     inputSchema: { key_result_id: id, ...ruleQuery }, annotations: read,
   }, input => operation(async () => {
@@ -151,6 +157,7 @@ export function registerKrPerformanceTools(server: McpServer, db: D1Database, au
   }));
 
   server.registerTool("set_kr_measurement_rule", {
+    outputSchema: z.object({}).passthrough(),
     description: "Version KR source, unit, target direction, baseline, target, progress basis, timezone, evaluation period and aggregation. Projects and throughput use events/sum; throughput entries include volume and factor. API uses latest/average daily snapshots or counter deltas. Manual or API can pool numerator/denominator ratios; API ratios require fields for each part and a stable snapshot key. " + descriptions,
     inputSchema: { key_result_id: id, ...versioned, rule: z.object({
       source: z.enum(["projects", "api", "manual", "throughput"]), input: z.enum(["events", "samples", "counter", "ratio"]),
@@ -163,6 +170,7 @@ export function registerKrPerformanceTools(server: McpServer, db: D1Database, au
   }, input => operation(() => writePerformance(db, auth, input.key_result_id, command(input, "rule", input.rule))));
 
   server.registerTool("get_project_contribution_rule", {
+    outputSchema: z.object({}).passthrough(),
     description: "Read a Project's versioned contribution rule, operating state, paused intervals, calendar, evidence and current KR evaluation contribution.",
     inputSchema: { project_id: id, ...ruleQuery }, annotations: read,
   }, input => operation(async () => {
@@ -179,6 +187,7 @@ export function registerKrPerformanceTools(server: McpServer, db: D1Database, au
   }));
 
   server.registerTool("set_project_contribution_rule", {
+    outputSchema: z.object({}).passthrough(),
     description: "Set a Project's effective-dated contribution, with fixed or formula amounts, optional shared effect key, period, calendar, evidence and separate estimate components. Actual mode requires dated throughput entries. Operating is a fallback when separate Project operations are unset. " + descriptions,
     inputSchema: { project_id: id, ...versioned, rule: z.object({
       mode: z.enum(["once", "business_days", "daily", "weekly", "monthly", "actual"]), amount: z.number().optional(), startDate: date,
@@ -192,6 +201,7 @@ export function registerKrPerformanceTools(server: McpServer, db: D1Database, au
   }));
 
   server.registerTool("record_kr_performance", {
+    outputSchema: z.object({}).passthrough(),
     description: "Record a dated manual observation, or replace one Project's calculated contribution for a given date. Use a stable entry_id for manual input. Project adjustments are keyed by Project and date. To reverse a correction, set voided=true and provide a reason. " + descriptions,
     inputSchema: { key_result_id: id, entry_id: id.optional(), ...versioned,
       entry: z.object({ projectId: id.optional(), value: z.number().optional(), isEstimate: z.boolean().optional(),
@@ -199,6 +209,7 @@ export function registerKrPerformanceTools(server: McpServer, db: D1Database, au
   }, input => operation(() => writePerformance(db, auth, input.key_result_id, command(input, "entry", input.entry, input.entry_id))));
 
   server.registerTool("get_kr_performance", {
+    outputSchema: z.object({}).passthrough(),
     description: "Read the same current evaluation, day/week/month chart buckets, cumulative trend and Project breakdown used by the web. as_of selects the evaluation date. start/end restrict the selected period; they must be supplied together. Set include_estimates=false to omit estimates. Optional project_id filters records, and record_offset/record_limit page detailed occurrences (default 100).",
     inputSchema: { key_result_id: id, ...range, project_id: id.optional(),
       record_offset: z.number().int().nonnegative().optional(), record_limit: z.number().int().min(1).max(500).optional() }, annotations: read,
@@ -222,6 +233,7 @@ export function registerKrPerformanceTools(server: McpServer, db: D1Database, au
   }));
 
   server.registerTool("list_kr_performance_changes", {
+    outputSchema: z.object({}).passthrough(),
     description: "Read the versioned configuration and correction audit trail separately from the dated performance series.",
     inputSchema: { key_result_id: id, after_revision: z.number().int().nonnegative().optional(),
       limit: z.number().int().min(1).max(100).optional(), start: date.optional(), end: date.optional(),
@@ -230,6 +242,7 @@ export function registerKrPerformanceTools(server: McpServer, db: D1Database, au
     { from: input.start, to: input.end, kind: input.kind })));
 
   server.registerTool("list_project_operations", {
+    outputSchema: z.object({}).passthrough(),
     description: "Read Project build state, operating/adoption state and recency of use evidence. Projects can have operations without a numeric contribution or KR.",
     inputSchema: { project_id: id.optional(), as_of: date.optional(), cursor: id.optional(), limit: z.number().int().min(1).max(100).optional() },
     annotations: read,
@@ -237,6 +250,7 @@ export function registerKrPerformanceTools(server: McpServer, db: D1Database, au
     { projectId: input.project_id, asOf: input.as_of, cursor: input.cursor, limit: input.limit })));
 
   server.registerTool("update_project_operations", {
+    outputSchema: z.object({}).passthrough(),
     description: "Version a Project's operational status, adoption, date ranges and evidence independently of build completion and KR settings. " + descriptions,
     inputSchema: { project_id: id, ...versioned, operations: z.object({
       status: z.enum(["planned", "operating", "paused", "ended", "needs_confirmation"]),
@@ -250,15 +264,16 @@ export function registerKrPerformanceTools(server: McpServer, db: D1Database, au
     (await readMetricCalendar(db, auth.ownerId)).timezone)));
 
   server.registerTool("list_metric_entries", {
+    outputSchema: z.object({}).passthrough(),
     description: "Page the workspace KR ledger by date/Project, including unallocated dates and entries excluded, cancelled or applied to the selected measurement.",
     inputSchema: { key_result_id: id, ...range, ...page, project_id: id.optional(), include_undated: z.boolean().optional(),
-      status: z.enum(["applied", "excluded", "undated", "cancelled"]).optional() },
+      is_estimate: z.boolean().optional(), status: z.enum(["applied", "excluded", "undated", "cancelled"]).optional() },
     annotations: read,
   }, input => operation(async () => {
     const [result, settings] = await Promise.all([
       listMetricEntries(db, auth.ownerId, input.key_result_id, {
         ...options(input), projectId: input.project_id, includeUndated: input.include_undated,
-        offset: input.offset, limit: input.limit, status: input.status,
+        offset: input.offset, limit: input.limit, status: input.status, isEstimate: input.is_estimate,
       }),
       readMetricDisplaySettings(db, auth.ownerId, input.key_result_id),
     ]);
@@ -267,6 +282,7 @@ export function registerKrPerformanceTools(server: McpServer, db: D1Database, au
   }));
 
   server.registerTool("bulk_upsert_metric_entries", {
+    outputSchema: z.object({}).passthrough(),
     description: "Import up to 100 records with stable sourceKey and occurredOn (null if genuinely unknown). Use an effectKey to replace same-work estimates without double counting. Only action=correct edits a matching source record. Each result is inserted, duplicate, corrected or failed. Keep entry ordering and request_id unchanged on retry. " + descriptions,
     inputSchema: { key_result_id: id, ...writeVersion, entries: z.array(entry.extend({
       sourceKey: z.string().trim().min(1).max(180), action: z.enum(["insert", "correct"]).optional(),
@@ -277,6 +293,7 @@ export function registerKrPerformanceTools(server: McpServer, db: D1Database, au
   })));
 
   server.registerTool("correct_metric_entry", {
+    outputSchema: z.object({}).passthrough(),
     description: "Correct an existing source-keyed record with a reason. Preserve its source ID and append audit history. " + descriptions,
     inputSchema: { key_result_id: id, source_key: z.string().trim().min(1).max(180), ...writeVersion, entry: entry.partial() },
     annotations: write,
@@ -286,6 +303,7 @@ export function registerKrPerformanceTools(server: McpServer, db: D1Database, au
   })));
 
   server.registerTool("cancel_metric_entry", {
+    outputSchema: z.object({}).passthrough(),
     description: "Exclude a source-keyed entry from measurements and keep its original value and cancellation reason in the ledger.",
     inputSchema: { key_result_id: id, source_key: z.string().trim().min(1).max(180), ...writeVersion },
     annotations: { ...write, destructiveHint: true, idempotentHint: true },
@@ -295,41 +313,47 @@ export function registerKrPerformanceTools(server: McpServer, db: D1Database, au
   })));
 
   server.registerTool("get_metric_summary", {
+    outputSchema: z.object({}).passthrough(),
     description: "Use the web calculation for current, selected and lifetime values, with units, estimate status and Project contribution breakdown.",
     inputSchema: { key_result_id: id, ...range }, annotations: read,
   }, input => operation(async () => {
-    const { performance, keyResult, revision } = await readKrPerformance(db, auth.ownerId, input.key_result_id, options(input));
+    const { performance, keyResult, revision, forecast, calculatedAt } = await readKrPerformance(db, auth.ownerId, input.key_result_id, options(input));
     if (!performance) return { keyResult, revision, summary: null };
     const { records, points, ...summary } = performance;
     const settings = await readMetricDisplaySettings(db, auth.ownerId, input.key_result_id);
-    return { keyResult, revision, summary, display: displayPerformance(performance, settings, input.locale) };
+    return { keyResult, revision, summary, forecast, calculatedAt, display: { ...displayPerformance(performance, settings, input.locale),
+      forecast: forecast ? formatMetricValue(forecast.value, forecast.unit, settings, input.locale) : null } };
   }));
 
   server.registerTool("get_metric_series", {
+    outputSchema: z.object({}).passthrough(),
     description: "Page the same day/week/month chart used on the OKR page. Each point includes bucket, evaluation-period and cumulative values.",
     inputSchema: { key_result_id: id, ...range, ...page }, annotations: read,
   }, input => operation(async () => {
-    const { performance, keyResult, revision } = await readKrPerformance(db, auth.ownerId, input.key_result_id, options(input));
+    const { performance, keyResult, revision, forecast, calculatedAt } = await readKrPerformance(db, auth.ownerId, input.key_result_id, options(input));
     const points = performance?.points ?? [];
     const offset = input.offset ?? 0, limit = input.limit ?? 100;
     const settings = await readMetricDisplaySettings(db, auth.ownerId, input.key_result_id);
     const selected = points.slice(offset, offset + limit);
-    return { keyResult, revision, asOf: performance?.asOf ?? null, count: points.length, points: selected,
+    return { keyResult, revision, calculatedAt, range: performance?.range ?? null, asOf: performance?.asOf ?? null, count: points.length, points: selected,
       display: { settings, points: selected.map(point => displayPoint(point, settings, input.locale)) },
       nextOffset: offset + limit < points.length ? offset + limit : null };
   }));
 
   server.registerTool("preview_metric_recalculation", {
+    outputSchema: z.object({}).passthrough(),
     description: "Compare the posted ledger with a projected reconciliation. Returns proposed dates and before/after values without writing.",
     inputSchema: { key_result_id: id, ...range }, annotations: read,
   }, input => operation(() => previewMetricRollup(db, auth.ownerId, input.key_result_id, options(input))));
 
   server.registerTool("recalculate_metric", {
+    outputSchema: z.object({}).passthrough(),
     description: "Reconcile the Project occurrence ledger through closed dates using the same calculation as the scheduled job. Repeating it does not post the same occurrence twice.",
     inputSchema: { key_result_id: id, expected_revision: z.number().int().positive(), reason }, annotations: { ...write, idempotentHint: true },
   }, input => operation(() => recalculateMetric(db, auth, input.key_result_id, input.expected_revision, input.reason)));
 
   server.registerTool("get_metric_rollup_status", {
+    outputSchema: z.object({}).passthrough(),
     description: "Inspect last success, last automatic run, closed-through and missing dates, next scheduled tick, errors and recovery history.",
     inputSchema: { key_result_id: id, cursor: z.string().max(100).optional(), limit: z.number().int().min(1).max(100).optional() }, annotations: read,
   }, input => operation(() => getMetricRollupStatus(db, auth.ownerId, input.key_result_id, input.cursor, input.limit)));

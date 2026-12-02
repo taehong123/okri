@@ -17,6 +17,8 @@ export async function GET(request: Request) {
       { from: query.get("start"), to: query.get("end"), kind: query.get("kind") }));
     const estimates = query.get("includeEstimates");
     if (estimates !== null && estimates !== "true" && estimates !== "false") throw new PerformanceError("invalid_performance_input");
+    const estimateFilter = query.get("isEstimate");
+    if (estimateFilter !== null && estimateFilter !== "true" && estimateFilter !== "false") throw new PerformanceError("invalid_performance_input");
     const options = {
       start: query.get("start"), end: query.get("end"), asOf: query.get("asOf"),
       grain: query.get("grain"), includeEstimates: estimates === null ? undefined : estimates === "true",
@@ -27,6 +29,7 @@ export async function GET(request: Request) {
       case "ledger": return performanceResponse(await listMetricEntries(env.DB, auth.ownerId, id, {
         ...options, projectId, offset: Number(query.get("offset") ?? 0), limit: Number(query.get("limit") ?? 100),
         includeUndated: query.get("includeUndated") !== "false", status: query.get("status"),
+        isEstimate: query.has("isEstimate") ? query.get("isEstimate") === "true" : undefined,
       }));
       default: return performanceResponse(await readKrPerformance(env.DB, auth.ownerId, id, options));
     }

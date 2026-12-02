@@ -503,3 +503,60 @@ test("pooled ratios compare numerator and denominator without averaging percenta
   assert.equal(result.currentValue,50);
   assert.equal(result.percent,0);
 });
+
+
+test("distinct source records on the same Project/date survive; explicit effects replace estimates", async t => {
+  const f = dataFixture(t);
+  await f.write(change("rule", krRule, "2026-11-01", 0), "2026-11-01");
+  await f.write(change("project", { ...projectRule, startDate: "2026-11-23" }, "2026-11-23", 1, { subjectId: "p" }), "2026-11-23");
+  const entries = ["task-a", "task-b"].map(sourceKey => ({ sourceKey, occurredOn: "2026-11-23", projectId: "p", value: 1,
+    sourceSystem: "verified-log", sourceUpdatedAt: "2026-11-23T15:00:00Z", basis: "Different work", isEstimate: true }));
+  const raw = { entries, expectedRevision: 2, requestId: "distinct-work", reason: "Historical import" };
+  const imported = await service.bulkUpsertMetricEntries(f.db, actor, "kr", raw, at("2026-11-24"));
+  assert.equal(imported.inserted, 2);
+  const retry = await service.bulkUpsertMetricEntries(f.db, actor, "kr", raw, at("2026-11-24"));
+  assert.equal(retry.duplicate, 2);
+  assert.equal(retry.revision, imported.revision);
+  const state = await f.state("2026-11-24");
+  assert.equal(state.performance.current.value, 4);
+  const filtered = await service.listMetricEntries(f.db, "w", "kr", { isEstimate: false }, at("2026-11-24"));
+  assert.equal(filtered.count, 0);
+  const ledger = await service.listMetricEntries(f.db, "w", "kr", {}, at("2026-11-24"));
+  assert.equal(ledger.entries.find(row => row.sourceKey === "task-a").sourceSystem, "verified-log");
+});
+
+test("forecast snapshots use the latest value and never enter actual totals", async t => {
+  const f = dataFixture(t);
+  await f.write(change("rule", { ...krRule, source: "manual" }, "2026-11-01", 0), "2026-11-01");
+  const entries = [{ sourceKey: "actual", occurredOn: "2026-11-02", value: 2, basis: "Observed" },
+    ...[10, 15, 20].map((value, i) => ({ sourceKey: "forecast-" + i, occurredOn: "2026-11-0" + (i + 2), value, purpose: "forecast", basis: "Expected" }))];
+  await service.bulkUpsertMetricEntries(f.db, actor, "kr", { entries, expectedRevision: 1, requestId: "forecasts", reason: "Import" }, at("2026-11-05"));
+  const state = await f.state("2026-11-05");
+  assert.equal(state.performance.current.value, 2);
+  assert.equal(state.forecast.value, 20);
+  assert.equal(state.forecast.method, "latest_forecast_snapshot");
+  const ledger = await service.listMetricEntries(f.db, "w", "kr", { status: "excluded" }, at("2026-11-05"));
+  assert.equal(ledger.count, 3);
+  assert.ok(ledger.entries.every(row => row.exclusionReason === "forecast_only"));
+});
+
+test("configured month-end forecast includes the open day, respects pauses and never posts future rows", async t => {
+  const f = dataFixture(t);
+  await f.write(change("rule", krRule, "2026-12-01", 0), "2026-12-01");
+  await f.write(change("project", { ...projectRule, startDate: "2026-12-01", pauses: [{ startDate: "2026-12-03", endDate: "2026-12-03" }] }, "2026-12-01", 1, { subjectId: "p" }), "2026-12-01");
+  const state = await f.state("2026-12-02");
+  assert.equal(state.performance.current.value, 2);
+  assert.equal(state.forecast.value, 60);
+  const dates = f.sql.prepare("SELECT occurred_on FROM kr_metric_occurrences").all();
+  assert.ok(dates.every(row => row.occurred_on <= "2026-12-01"));
+});
+
+test("legacy-named schedule tools can update managed rules with conflict checks", async t => {
+  const f = dataFixture(t);
+  await f.write(change("rule", krRule, "2026-11-01", 0), "2026-11-01");
+  const result = await service.saveManagedProjectSchedule(f.db, actor, "p", { expected_revision: "1", request_id: "managed-schedule",
+    effective_date: "2026-11-23", start_date: "2026-11-23", mode: "weekly", amount: 2, basis: "Weekly evidence", reason: "Operating start" });
+  assert.equal(result.after.mode, "weekly");
+  assert.equal(result.revision, 2);
+  await assert.rejects(service.saveManagedProjectSchedule(f.db, actor, "p", { expected_revision: "1", request_id: "stale" }), /performance_revision_conflict/);
+});

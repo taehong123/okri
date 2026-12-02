@@ -2,7 +2,7 @@ import { readMetricCalendar } from "./project-metric-schedules";
 import { dateOnly, localDate, ScheduleError, shiftDate } from "./project-metric-schedule-model";
 import { operationHistory } from "./project-operations";
 import { activeOperations, aggregatePerformance, amount, bool, choice, evaluationRange, evidenceUrl, formulaInput, formulaValue,
-  PerformanceError, projectRuleInput, record, ruleAt, scheduledOccurrences,
+  PerformanceError, projectRuleInput, record, ruleAt, scheduledOccurrences, metricProgress,
   ruleInput, textValue, validateRange, type ApiSample, type Data, type Entry, type Grain, type Measurement, type MeasurementRule, type ProjectRule, type Version } from "./kr-performance-model";
 
 type Actor = { ownerId: string; userId: string; role: string; oauthScopes?: string };
@@ -78,7 +78,8 @@ export async function readProjectPeriodContribution(db: D1Database, owner: strin
   const version = ruleAt(state.configuration.projects.filter(project => project.projectId === projectId), state.asOf);
   const operations = ruleAt((await operationHistory(db, owner, [projectId])).get(projectId) ?? [], state.asOf);
   const contribution = result.current.projectBreakdown.find(project => project.projectId === projectId);
-  return { start: result.evaluation.start, end: result.evaluation.end, unit: result.rule.value.unit,
+  return { revision: state.revision, rule: version?.value ?? null,
+    start: result.evaluation.start, end: result.evaluation.end, unit: result.rule.value.unit,
     value: contribution?.value ?? 0, isEstimate: Boolean(contribution?.hasEstimates),
     operating: operations ? activeOperations(operations.value, state.asOf) : version?.value.operating ?? null };
 }
@@ -134,9 +135,10 @@ export async function readKrPerformance(db: D1Database, owner: string, id: strin
   }
   if (raw.recent === true && !options.range) options.range = { start: shiftDate(options.asOf, -29), end: options.asOf };
   const performance = aggregatePerformance(data, options, now);
+  const forecast = performance ? metricForecast(data, performance, now) : null;
   return { keyResult: kr, revision: ledger.at(-1)?.revision ?? 0, timezone, asOf: options.asOf,
     configuration: { rules: data.rules, projects: data.projects.map(({ value: { earnedDates, ...value }, ...project }) => ({ ...project, value })) },
-    performance };
+    performance, forecast, calculatedAt: now.toISOString() };
 }
 export type KrPerformanceState = Awaited<ReturnType<typeof readKrPerformance>>;
 
@@ -274,7 +276,7 @@ export async function writePerformance(db: D1Database, actor: Actor, id: string,
       if (occurrence) {
         before ??= occurrence;
         title = occurrence.title;
-        effectKey ??= occurrence.effectKey;
+        if (!sourceKey) effectKey ??= occurrence.effectKey;
       } else {
         const project = await currentProjectKr(db, actor.ownerId, projectId);
         if (project.keyResultId !== id) throw new PerformanceError("project_not_linked_to_kr", 404);
@@ -287,11 +289,11 @@ export async function writePerformance(db: D1Database, actor: Actor, id: string,
       value = { ...prior, voided: true };
     } else {
       const formula = entry.formula != null ? formulaInput(entry.formula) : undefined;
-      if (effectiveRule.source === "throughput" && (!formula || formula.kind === "fixed")) throw new PerformanceError("actual_quantity_required");
+      if (entry.purpose !== "forecast" && effectiveRule.source === "throughput" && (!formula || formula.kind === "fixed")) throw new PerformanceError("actual_quantity_required");
       if (projectId && effectiveRule.source === "projects") {
         const version = ruleAt(oldData.projects.filter(rule => rule.projectId === projectId), effectiveDate);
-        if (version?.value.mode === "actual" && (!formula || formula.kind === "fixed")) throw new PerformanceError("actual_quantity_required");
-        effectKey ??= version?.value.effectKey;
+        if (entry.purpose !== "forecast" && version?.value.mode === "actual" && (!formula || formula.kind === "fixed")) throw new PerformanceError("actual_quantity_required");
+        if (!sourceKey) effectKey ??= version?.value.effectKey;
       }
       const periodEnd = entry.periodEnd == null ? null : dateOnly(entry.periodEnd);
       const periodStart = entry.periodStart == null ? null : dateOnly(entry.periodStart);
@@ -307,7 +309,10 @@ export async function writePerformance(db: D1Database, actor: Actor, id: string,
       value = { date: undated ? null : effectiveDate, value: result.value, basis: textValue(entry.basis, 1000),
         isEstimate: result.isEstimate, unit: effectiveRule.unit, input: effectiveRule.input, source: effectiveRule.source,
         projectId, title, voided, evidenceUrl: evidenceUrl(entry.evidenceUrl),
-        ...(sourceKey ? { sourceKey } : {}), ...(effectKey ? { effectKey } : {}), ...(formula ? { formula } : {}),
+        ...(sourceKey ? { sourceKey } : {}),
+        ...(entry.sourceSystem ? { sourceSystem: textValue(entry.sourceSystem, 100) } : {}),
+        ...(entry.sourceUpdatedAt ? { sourceUpdatedAt: validSourceTime(entry.sourceUpdatedAt) } : {}),
+        ...(entry.purpose ? { purpose: choice(entry.purpose, ["actual", "forecast"]) } : {}), ...(effectKey ? { effectKey } : {}), ...(formula ? { formula } : {}),
         ...(periodEnd ? { periodEnd } : {}), ...(periodStart ? { periodStart } : {}),
         ...(denominator !== undefined ? { numerator, denominator } : {}) };
     }
@@ -544,6 +549,8 @@ export async function getMetricRollupStatus(db: D1Database, owner: string, kr: s
 }
 
 export async function listMetricEntries(db: D1Database, owner: string, id: string, query: Record<string, unknown> = {}, now = new Date()) {
+  if (query.status) choice(query.status, ["applied", "excluded", "undated", "cancelled"]);
+  if (query.isEstimate !== undefined) bool(query.isEstimate);
   const state = await readKrPerformance(db, owner, id, query, now);
   const offset = Number(query.offset ?? 0), limit = Number(query.limit ?? 100);
   if (!Number.isSafeInteger(offset) || offset < 0 || !Number.isSafeInteger(limit) || limit < 1 || limit > 500) {
@@ -558,11 +565,23 @@ export async function listMetricEntries(db: D1Database, owner: string, id: strin
     (!query.projectId || row.projectId === query.projectId) &&
     (row.date ? row.date <= state.asOf && (!query.start || row.date >= String(query.start)) && (!query.end || row.date <= String(query.end))
       : query.includeUndated !== false))
-    .map(row => ({ ...row, status: "cancelled" in row && row.cancelled ? "cancelled"
-      : row.date === null ? "undated" : applied.has(row.id) ? "applied" : "excluded" }))
-    .filter(row => !query.status || row.status === query.status)
+    .map(row => {
+      const rule = row.date ? ruleAt(data.rules, row.date)?.value : null;
+      const reason = "cancelled" in row && row.cancelled ? "cancelled" : row.date === null ? "occurrence_date_unknown"
+        : row.purpose === "forecast" ? "forecast_only" : query.includeEstimates === false && row.isEstimate ? "estimate_filtered"
+        : !rule ? "rule_not_effective" : row.unit !== rule.unit ? "unit_mismatch"
+        : row.source !== rule.source || row.input !== rule.input ? "source_mismatch"
+        : applied.has(row.id) ? null : row.effectKey && performance?.records.some(other => other.effectKey === row.effectKey && other.date === row.date && (other.periodEnd ?? other.date) === (row.periodEnd ?? row.date))
+          ? "replaced_by_preferred_evidence" : "not_selected_by_aggregation";
+      return { ...row, status: reason === "cancelled" ? "cancelled" : reason === "occurrence_date_unknown" ? "undated" : reason ? "excluded" : "applied",
+        exclusionReason: reason };
+    })
+    .filter(row => (!query.status || row.status === query.status) &&
+      (query.isEstimate === undefined || row.isEstimate === query.isEstimate))
     .sort((a, b) => (a.date ?? "").localeCompare(b.date ?? "") || a.id.localeCompare(b.id));
-  return { revision: state.revision, asOf: state.asOf, count: items.length,
+  return { revision: state.revision, asOf: state.asOf, calculatedAt: now.toISOString(),
+    range: state.performance?.range ?? null, timezone: state.timezone, count: items.length,
+    sourceUpdatedAt: candidates.map(row => row.sourceUpdatedAt ?? row.recordedAt).filter(Boolean).sort().at(-1) ?? null,
     entries: items.slice(offset, offset + limit), nextOffset: offset + limit < items.length ? offset + limit : null };
 }
 
@@ -612,6 +631,8 @@ export async function bulkUpsertMetricEntries(db: D1Database, actor: Actor, id: 
       const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify([batchId, index])));
       const requestId = "import:" + Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
       const correct = value.action === "correct";
+      const replay = await db.prepare("SELECT 1 FROM kr_performance_changes WHERE owner_id=? AND kr_item_id=? AND request_id=?")
+        .bind(actor.ownerId, id, requestId).first();
       const receipt = correct
         ? await reviseMetricEntry(db, actor, id, { sourceKey, operation: "correct", reason,
           requestId, expectedRevision: revision, entry: value }, now)
@@ -621,7 +642,7 @@ export async function bulkUpsertMetricEntries(db: D1Database, actor: Actor, id: 
           effectiveDate: value.occurredOn === null ? state.performance?.rule.effectiveDate : dateOnly(value.occurredOn),
           reason, value: { ...value, sourceKey, undated: value.occurredOn === null, voided: false } }, now);
       revision = Math.max(revision, receipt.revision);
-      const status = correct ? "corrected" : "inserted";
+      const status = replay ? "duplicate" : correct ? "corrected" : "inserted";
       counts[status]++;
       entries.push({ index, sourceKey, status, receipt });
     } catch (error) {
@@ -632,4 +653,46 @@ export async function bulkUpsertMetricEntries(db: D1Database, actor: Actor, id: 
     }
   }
   return { revision: Math.max(revision, state.revision), ...counts, entries };
+}
+
+function validSourceTime(value: unknown) {
+  if (typeof value !== "string" || !Number.isFinite(Date.parse(value))) throw new PerformanceError("invalid_source_timestamp");
+  return new Date(value).toISOString();
+}
+
+function metricForecast(data: Data, performance: NonNullable<ReturnType<typeof aggregatePerformance>>, now: Date) {
+  const { rule: { value: rule }, evaluation, current, asOf } = performance;
+  const snapshots = data.entries.filter(row => row.purpose === "forecast" && !row.cancelled && row.date &&
+    row.date <= asOf && row.date >= evaluation.start && row.unit === rule.unit)
+    .sort((a, b) => a.date!.localeCompare(b.date!) || a.recordedAt.localeCompare(b.recordedAt));
+  const latest = snapshots.at(-1);
+  if (latest) return { value: latest.value, progress: metricProgress(latest.value, rule), unit: rule.unit,
+    method: "latest_forecast_snapshot", asOf, through: evaluation.end, sourceUpdatedAt: latest.sourceUpdatedAt ?? latest.recordedAt, isEstimate: true };
+  if (rule.period !== "monthly" || rule.aggregation !== "sum" || rule.input !== "events" || current.value === null) return null;
+  if (asOf >= evaluation.end) return { value: current.value, progress: current.progress, unit: rule.unit,
+    method: "closed_period", asOf, through: evaluation.end, sourceUpdatedAt: null, isEstimate: current.hasEstimates };
+  if (rule.source !== "projects" || !data.projects.length) return null;
+  // Only configured future recurrences are forecast. Throughput/unknown usage is never invented.
+  const futureNow = new Date(evaluation.end + "T23:59:59.999Z");
+  const postedIds = new Set((data.occurrences ?? scheduledOccurrences(data, asOf, now)).map(row => row.id));
+  const future = scheduledOccurrences(data, evaluation.end, futureNow).filter(row => row.date >= asOf && row.date <= evaluation.end && !postedIds.has(row.id));
+  const value = current.value + future.reduce((sum, row) => sum + row.value, 0);
+  return { value, progress: metricProgress(value, rule), unit: rule.unit, method: "configured_recurrences",
+    asOf, through: evaluation.end, sourceUpdatedAt: null, isEstimate: true };
+}
+
+export async function saveManagedProjectSchedule(db: D1Database, actor: Actor, projectId: string, input: Record<string, unknown>) {
+  const project = await currentProjectKr(db, actor.ownerId, projectId);
+  const state = await readKrPerformance(db, actor.ownerId, project.keyResultId);
+  const current = ruleAt(state.configuration.projects.filter(row => row.projectId === projectId), state.asOf)?.value;
+  if (input.expected_revision === undefined || !Number.isSafeInteger(Number(input.expected_revision))) throw new PerformanceError("performance_revision_required");
+  const effectiveDate = input.effective_date ?? state.asOf;
+  return writePerformance(db, actor, project.keyResultId, { kind: "project", subjectId: projectId,
+    expectedRevision: Number(input.expected_revision), effectiveDate, reason: input.reason ?? "", requestId: input.request_id,
+    value: { ...current, mode: input.mode ?? current?.mode, amount: input.amount ?? current?.amount,
+      startDate: input.start_date ?? current?.startDate, endDate: input.end_date === undefined ? current?.endDate ?? null : input.end_date,
+      pauses: input.pauses === undefined ? current?.pauses ?? [] : (input.pauses as {start_date: string; end_date: string | null}[]).map(p => ({startDate:p.start_date,endDate:p.end_date})),
+      operating: input.operating ?? current?.operating ?? true, isEstimate: input.is_estimate ?? current?.isEstimate ?? true,
+      basis: input.basis ?? current?.basis, effectKey: input.effect_key ?? current?.effectKey,
+    } });
 }

@@ -65,6 +65,11 @@ export default function KrPerformanceChart({ keyResultId, refreshToken, displayS
       <small>{periodLabel(rule)} · {aggregationLabel(rule)} · {evaluation.start} – {evaluation.end}</small>
       {current.hasEstimates && <small>{t("추정 포함")}</small>}
     </div>
+    <p className="perf-meta">{t("실적 달성률")} {current.progress === null ? "—" : `${Math.round(current.progress)}%`}
+      {state.forecast && <> · {t("월말 예상")} {fmt(state.forecast.value, state.forecast.unit)}
+        {state.forecast.progress !== null && <> ({Math.round(state.forecast.progress)}%)</>}
+        {" · "}{state.forecast.method === "latest_forecast_snapshot" ? t("최근 예상값") : state.forecast.method === "closed_period" ? t("마감 실적") : t("설정된 반복 기여 기준")}</>}
+    </p>
     <MetricComparisons keyResultId={keyResultId} asOf={result.asOf} includeEstimates={query.includeEstimates} refreshToken={refreshToken}/>
     <p className="perf-meta">{t("집계 기준일")} <time>{result.asOf}</time> · {rule.timezone}</p>
     <form className="perf-range" onSubmit={applyRange}>
@@ -119,13 +124,16 @@ function MetricLedger({ keyResultId, result, fmt }: { keyResultId: string; resul
   const [status, setStatus] = useState<Awaited<ReturnType<typeof getMetricRollupStatus>>>();
   const [preview, setPreview] = useState<Awaited<ReturnType<typeof previewMetricRollup>>>();
   const [error, setError] = useState(false);
+  const [filters, setFilters] = useState({ status: "", isEstimate: "" });
   const base = new URLSearchParams({ keyResultId, asOf: result.asOf, start: result.range.start, end: result.range.end,
     includeEstimates: String(result.includeEstimates) });
-  async function load(view: "ledger" | "rollup" | "preview", offset = 0) {
+  async function load(view: "ledger" | "rollup" | "preview", offset = 0, filter = filters) {
     try {
       const query = new URLSearchParams(base);
       query.set("view", view);
-      if (view === "ledger") { query.set("limit", "25"); query.set("offset", String(offset)); }
+      if (view === "ledger") { query.set("limit", "25"); query.set("offset", String(offset));
+        if (filter.status) query.set("status", filter.status);
+        if (filter.isEstimate) query.set("isEstimate", filter.isEstimate); }
       const response = await fetch("/api/kr-performance?" + query, { cache: "no-store" });
       if (!response.ok) throw Error();
       if (view === "ledger") {
@@ -136,15 +144,31 @@ function MetricLedger({ keyResultId, result, fmt }: { keyResultId: string; resul
       setError(false);
     } catch { setError(true); }
   }
+  const exclusionLabel = (reason: string | null) => ({ cancelled: t("취소됨"), occurrence_date_unknown: t("발생일 미상"),
+    forecast_only: t("예상값 별도 보관"), estimate_filtered: t("추정 제외"), rule_not_effective: t("적용 규칙 없음"),
+    unit_mismatch: t("단위 불일치"), source_mismatch: t("측정 원천 불일치"),
+    replaced_by_preferred_evidence: t("확인 근거로 대체"), not_selected_by_aggregation: t("집계 기준 제외") }[reason ?? ""] ?? "");
   const label = (state: string) => state === "applied" ? t("반영") : state === "undated" ? t("발생일 미상")
     : state === "cancelled" ? t("취소됨") : t("미반영");
   return <>
     <details className="kr-history-records" onToggle={e => { if (e.currentTarget.open && !ledger) void load("ledger"); }}>
       <summary>{t("실적 원장")}</summary>
+      <div className="perf-range">
+        <label>{t("반영 상태")}<select value={filters.status} onChange={e => { const next = { ...filters, status: e.target.value }; setFilters(next); void load("ledger", 0, next); }}>
+          <option value="">{t("전체")}</option>{["applied", "excluded", "undated", "cancelled"].map(value => <option key={value} value={value}>{label(value)}</option>)}
+        </select></label>
+        <label>{t("실측·추정")}<select value={filters.isEstimate} onChange={e => { const next = { ...filters, isEstimate: e.target.value }; setFilters(next); void load("ledger", 0, next); }}>
+          <option value="">{t("전체")}</option><option value="false">{t("실측")}</option><option value="true">{t("추정")}</option>
+        </select></label>
+      </div>
+      {ledger?.sourceUpdatedAt && <p className="perf-meta">{t("원천 최신 시각")} {new Date(ledger.sourceUpdatedAt).toLocaleString()}</p>}
       {ledger && <div className="kr-history-table"><table>
-        <thead><tr><th>{t("성과 날짜")}</th><th>Project</th><th>{t("실적")}</th><th>{t("상태")}</th></tr></thead>
+        <thead><tr><th>{t("성과 날짜")}</th><th>Project</th><th>{t("실적")}</th><th>{t("상태")}</th><th>{t("산정 근거")}</th></tr></thead>
         <tbody>{ledger.entries.map(row => <tr key={row.id}>
-          <td>{row.date ?? "—"}</td><td>{row.title ?? "—"}</td><td>{fmt(row.value, row.unit)} · {row.isEstimate ? t("추정") : t("실측")}</td><td>{label(row.status)}</td>
+          <td>{row.date ?? "—"}</td><td>{row.title ?? "—"}</td><td>{fmt(row.value, row.unit)} · {row.isEstimate ? t("추정") : t("실측")}</td><td>{label(row.status)}{row.exclusionReason && !["cancelled", "occurrence_date_unknown"].includes(row.exclusionReason) && <small> · {exclusionLabel(row.exclusionReason)}</small>}</td>
+          <td>{row.basis} {row.evidenceUrl && <a href={row.evidenceUrl} target="_blank" rel="noreferrer">{t("근거")}</a>}
+
+          </td>
         </tr>)}</tbody>
       </table></div>}
       {ledger && ledger.nextOffset !== null &&
