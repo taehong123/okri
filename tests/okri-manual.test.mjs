@@ -216,3 +216,9 @@ test("web usage answers preserve exact drafts even when the model proposes chang
     assert.doesNotMatch(JSON.stringify(organized), /UNREQUESTED/);
   }
 });
+
+
+test("manual distinguishes the native candidate from store publication and web-only editors", () => {
+  const start = manual.readOkriManual({topic: "start"}).articles[0].content;
+  for (const text of ["모바일 1.2.0 후보", "스토어 공개 배포 완료", "원장 정정은 웹·MCP"]) assert.ok(start.includes(text), text);
+});

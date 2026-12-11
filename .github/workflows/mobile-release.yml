@@ -26,8 +26,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 75
     env:
-      ANDROID_ARTIFACT: mobile/artifacts/okri-android-1.1.0-5.aab
-      OKRI_ANDROID_VERSION_CODE: "5"
+      ANDROID_ARTIFACT: mobile/artifacts/okri-android-1.2.0-6.aab
+      OKRI_ANDROID_VERSION_CODE: "6"
       OKRI_UPLOAD_KEY_ALIAS: ${{ secrets.OKRI_ANDROID_KEY_ALIAS }}
       OKRI_UPLOAD_KEY_PASSWORD: ${{ secrets.OKRI_ANDROID_KEY_PASSWORD }}
       OKRI_UPLOAD_STORE_PASSWORD: ${{ secrets.OKRI_ANDROID_STORE_PASSWORD }}
@@ -97,8 +97,8 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 90
     env:
-      IOS_ARTIFACT: mobile/artifacts/okri-ios-1.1.0-2.ipa
-      OKRI_IOS_BUILD_NUMBER: "2"
+      IOS_ARTIFACT: mobile/artifacts/okri-ios-1.2.0-3.ipa
+      OKRI_IOS_BUILD_NUMBER: "3"
       APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
@@ -131,7 +131,7 @@ jobs:
           IOS_CERTIFICATE_BASE64: ${{ secrets.OKRI_IOS_CERTIFICATE_BASE64 }}
           IOS_CERTIFICATE_PASSWORD: ${{ secrets.OKRI_IOS_CERTIFICATE_PASSWORD }}
           APPLE_BUNDLE_IDENTIFIER: ai.okri.app
-          APPLE_PROFILE_NAME: OKRI App Store 1.1.0 Build 2 Push
+          APPLE_PROFILE_NAME: OKRI App Store 1.2.0 Build 3 Push
           IOS_PROFILE_PATH: ${{ runner.temp }}/okri-signing/app-store.mobileprovision
         run: |
           test -n "$IOS_CERTIFICATE_BASE64"

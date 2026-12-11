@@ -1,5 +1,27 @@
 # Native parity ledger
 
+## 2026-12-11 · 1.2.0 native candidate
+
+- Native parity: priority then due-date ordering in Today, Project, child Task,
+  Routine and Gantt lists, with alternate due sorting on Projects and Gantt.
+- Gantt keeps the work labels fixed while the entire dated range scrolls, including
+  child deadlines; month scale covers real month boundaries. Bars remain explicitly
+  today-to-due because v1 has no project start date.
+- KR list trends and details read the existing shared performance service through
+  the additive, read-only `/api/mobile/v1/metrics` endpoint. Existing v1 contracts,
+  authorization and writes are unchanged. API support must deploy before the client.
+- KR details include current/selected/lifetime values, day/week/month series,
+  selected dates, available comparison chips, project breakdown, paged ledger and
+  last rollup status. Project details show only their own contribution and ledger.
+- Native presentation uses the same display formatter and saved per-KR preference
+  as web/MCP; precise values are never rounded before aggregation.
+- Deferred: native rule/API connection editors, correction/recalculation actions,
+  custom comparison period editor, forecast editor and operations editor.
+  These remain web/MCP workflows. No claim of complete web screen parity.
+- Candidate only. Signed artifacts, physical-device evidence, internal availability
+  and public store release are recorded only after their respective checks.
+
+
 ## 2026-11-22 · Complete workspace OKR snapshots
 
 - Shared API correction: bootstrap and item refresh return every authorized, active

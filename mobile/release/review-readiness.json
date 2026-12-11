@@ -5,7 +5,7 @@
     "name": "OKRI",
     "bundleId": "ai.okri.app",
     "packageName": "ai.okri.mobile",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "category": "PRODUCTIVITY",
     "supportEmail": "taehong0613@gmail.com",
     "supportUrl": "https://okri.ai/guide",
@@ -27,13 +27,59 @@
     "sellsData": false,
     "optionalDeletion": false,
     "collected": [
-      { "type": "Email address", "required": true, "linkedToUser": true, "purpose": ["Account management", "App functionality"] },
-      { "type": "Name", "required": true, "linkedToUser": true, "purpose": ["Account management", "App functionality"] },
-      { "type": "User IDs", "required": true, "linkedToUser": true, "purpose": ["Account management", "App functionality"] },
-      { "type": "User content", "required": false, "linkedToUser": true, "purpose": ["App functionality"] },
-      { "type": "Device or other IDs", "required": false, "linkedToUser": true, "purpose": ["App functionality"] }
+      {
+        "type": "Email address",
+        "required": true,
+        "linkedToUser": true,
+        "purpose": [
+          "Account management",
+          "App functionality"
+        ]
+      },
+      {
+        "type": "Name",
+        "required": true,
+        "linkedToUser": true,
+        "purpose": [
+          "Account management",
+          "App functionality"
+        ]
+      },
+      {
+        "type": "User IDs",
+        "required": true,
+        "linkedToUser": true,
+        "purpose": [
+          "Account management",
+          "App functionality"
+        ]
+      },
+      {
+        "type": "User content",
+        "required": false,
+        "linkedToUser": true,
+        "purpose": [
+          "App functionality"
+        ]
+      },
+      {
+        "type": "Device or other IDs",
+        "required": false,
+        "linkedToUser": true,
+        "purpose": [
+          "App functionality"
+        ]
+      }
     ],
-    "notCollected": ["Contacts", "Location", "Photos and videos", "Audio files", "Health and fitness", "Browsing history", "Advertising data"]
+    "notCollected": [
+      "Contacts",
+      "Location",
+      "Photos and videos",
+      "Audio files",
+      "Health and fitness",
+      "Browsing history",
+      "Advertising data"
+    ]
   },
   "content": {
     "madeForKids": false,

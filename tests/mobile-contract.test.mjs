@@ -8,7 +8,7 @@ const read = p => readFile(new URL("../" + p, import.meta.url), "utf8");
 const fixture = JSON.parse(await read("tests/fixtures/mobile-v1-1.0.0.json"));
 const contracts = compileLanguageModule(await read("lib/mobile/v1-contract.ts"), { zod });
 const { mobileV1 } = compileLanguageModule(await read("lib/mobile/v1-adapter.ts"), { "./v1-contract": contracts });
-const model = compileLanguageModule(await read("mobile/src/model.ts"));
+const model = compileLanguageModule(await read("mobile/src/model.ts"), { "../../lib/my-work-sort": compileLanguageModule(await read("lib/my-work-sort.ts")) });
 const auth = "Bearer okri_native_" + "a".repeat(64);
 function request(endpoint, method = "GET", body, extra = {}) {
   return new Request("https://okri.ai/api/mobile/v1/" + endpoint, { method, headers: { authorization: auth, "content-type": "application/json", "x-okri-workspace-id": "workspace-1", ...extra }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
@@ -145,4 +145,21 @@ test("all exposed mobile business routes use the adapter and old client never fa
   }
   const api = compileLanguageModule(await read("mobile/src/api.ts"), { "./client-version": { clientHeaders: () => ({}) } });
   for (const path of ["/api/items", "/api/workspaces", "/api/mobile/v2/items", "/api/mobile/v1/../items", "https://evil.test/api/mobile/v1/items"]) await assert.rejects(api.request(path, null, null, "en"), /Invalid API/);
+});
+
+
+test("native metric reads delegate the original request to shared authorized handlers", async () => {
+  const calls = [];
+  const handler = view => ({ GET: async request => { calls.push([view, request]); return Response.json({ view }); } });
+  const route = compileLanguageModule(await read("app/api/mobile/v1/metrics/route.ts"), {
+    "@/app/api/kr-performance/route": handler("performance"),
+    "@/app/api/kr-metric-display/route": handler("display"),
+    "@/app/api/metric-comparisons/route": handler("comparisons"),
+  });
+  for (const view of ["ledger", "rollup", "display", "comparisons", "summary"]) {
+    const req = request("metrics?keyResultId=kr&view=" + view + "&start=2026-11-01&end=2026-11-30");
+    await route.GET(req);
+    assert.equal(calls.at(-1)[1], req); assert.equal(calls.at(-1)[0], ["display", "comparisons"].includes(view) ? view : "performance");
+  }
+  assert.equal(route.PUT, undefined); assert.equal(route.POST, undefined);
 });

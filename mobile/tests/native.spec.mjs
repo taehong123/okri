@@ -128,3 +128,53 @@ test("notification inbox and settings stay readable on a narrow screen", async (
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: new URL("notification-settings-en-dark.png", screenshots).pathname.replace(/^\/([A-Z]:)/, "$1") });
 });
+
+
+test("native KR reads shared exact totals with display rounding and a read-only ledger", async ({ page }) => {
+  await page.goto("/?lang=ko");
+  await page.getByRole("tab", { name: "더보기", exact: true }).click();
+  await page.getByRole("button", { name: "OKR", exact: true }).click();
+  await expect(page.getByText(/약 49.5시간/).first()).toBeVisible();
+  await page.getByRole("button").filter({ hasText: "첫 주 활성화율 60% 달성" }).first().click();
+  await expect(page.getByText("약 49.5시간", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText(/^약 26시간(?: · 추정 포함)?$/).first()).toBeVisible();
+  await page.getByRole("button", { name: "실적 원장", exact: true }).click();
+  await expect(page.getByText("반영", { exact: false }).first()).toBeVisible();
+  expect(await page.evaluate(() => document.body.innerText)).not.toMatch(/49\.688095|25\.838095/);
+  expect(await page.evaluate(() => globalThis.__OKRI_PREVIEW__.writes)).toEqual([]);
+  await page.reload();
+  await page.getByRole("tab", { name: "더보기", exact: true }).click();
+  await page.getByRole("button", { name: "OKR", exact: true }).click();
+  await expect(page.getByText(/약 49.5시간/).first()).toBeVisible();
+  await page.screenshot({ path: new URL("metric-ko.png", screenshots).pathname.replace(/^\/([A-Z]:)/, "$1") });
+});
+
+
+test("Gantt keeps labels fixed and reaches the last task deadline in month scale", async ({ page }) => {
+  await page.goto("/?lang=en&gantt=long");
+  await page.getByRole("tab", { name: "More", exact: true }).click();
+  await page.getByRole("button", { name: /Gantt/i }).click();
+  await page.getByRole("button", { name: "Monthly", exact: true }).click();
+  const labels = page.getByTestId("gantt-labels"), track = page.getByTestId("gantt-timeline");
+  const before = await labels.boundingBox();
+  const dimensions = await track.evaluate(el => ({ content: el.scrollWidth, viewport: el.clientWidth }));
+  expect(dimensions.content).toBeGreaterThan(dimensions.viewport * 10);
+  await track.evaluate(el => { el.scrollLeft = el.scrollWidth; el.dispatchEvent(new Event("scroll")); });
+  expect((await labels.boundingBox()).x).toBe(before.x);
+  expect(await track.evaluate(el => el.scrollLeft + el.clientWidth >= el.scrollWidth - 2)).toBe(true);
+  await page.screenshot({ path: new URL("gantt-month-end.png", screenshots).pathname.replace(/^\/([A-Z]:)/, "$1") });
+});
+test("native comparisons hide missing history and preserve a real zero", async ({ page }) => {
+  await page.goto("/?lang=ko&comparison=partial");
+  await page.getByRole("tab", { name: "더보기", exact: true }).click();
+  await page.getByRole("button", { name: "OKR", exact: true }).click();
+  await page.getByRole("button").filter({ hasText: "첫 주 활성화율 60% 달성" }).first().click();
+  await page.getByRole("button", { name: "전월 대비 +2시간", exact: true }).click();
+  await expect(page.getByText(/: 0시간$/)).toBeVisible();
+  await expect(page.getByRole("button", { name: /전년 대비|전일 대비|전주 대비/ })).toHaveCount(0);
+  await page.goto("/?lang=ko&metric=empty");
+  await page.getByRole("tab", { name: "더보기", exact: true }).click();
+  await page.getByRole("button", { name: "OKR", exact: true }).click();
+  await expect(page.getByText(/데이터 없음/).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /전월 대비|전년 대비|전일 대비|전주 대비/ })).toHaveCount(0);
+});
