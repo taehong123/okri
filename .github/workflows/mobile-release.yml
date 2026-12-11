@@ -54,6 +54,8 @@ jobs:
           distribution: temurin
           java-version: "17"
           cache: gradle
+          # Expo creates the Gradle project later during prebuild.
+          cache-dependency-path: mobile/package-lock.json
       - name: Materialize Android upload key
         env:
           KEYSTORE_BASE64: ${{ secrets.OKRI_ANDROID_KEYSTORE_BASE64 }}
