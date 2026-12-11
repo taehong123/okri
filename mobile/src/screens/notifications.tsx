@@ -5,7 +5,7 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bell, BellOff, CheckCheck, Clock3 } from "lucide-react-native";
 import { useApp } from "../context";
-import { disablePush, enablePush, pushPermissionState } from "../push";
+import { disablePush, enablePush, pushPermissionState, remotePushConfigured } from "../push";
 import type { NotificationInbox, NotificationPreferences, Routes, WorkNotification } from "../types";
 import { Button, ErrorState, IconButton, Loading, Row, Screen, Txt } from "../ui";
 import { Select } from "./editor";
@@ -100,6 +100,9 @@ export function NotificationSettingsScreen() {
   }
   if (query.isPending) return <Loading />;
   if (!query.data) return <Screen><ErrorState retry={() => void query.refetch()} /></Screen>;
+  if (!remotePushConfigured()) return <Screen>
+    <Row icon={Bell}><Txt>{t("앱에서 알림 확인")}</Txt><Txt muted role="label">{t("업무 배정과 요약은 앱의 알림 목록에서 확인할 수 있습니다.")}</Txt></Row>
+  </Screen>;
   const enabledOnDevice = permission === "granted" && query.data.registeredDeviceCount > 0;
   return <Screen>
     <View><Row icon={enabledOnDevice ? Bell : BellOff} trailing={null}><Txt>{t(enabledOnDevice ? "이 기기에서 알림 받는 중" : "이 기기 알림 꺼짐")}</Txt><Txt muted role="label">{permission === "denied" ? t("기기 설정에서 권한을 다시 허용해야 합니다.") : t("배정과 요약 알림을 기기에서 받습니다.")}</Txt></Row></View>

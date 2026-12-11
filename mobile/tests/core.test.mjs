@@ -84,9 +84,33 @@ test("notifications use native device tokens without Expo account or OTA deliver
   assert.match(push, /getDevicePushTokenAsync/);
   assert.doesNotMatch(push + config, /getExpoPushTokenAsync|projectId|easConfig/);
   assert.match(config, /updates:\s*\{[\s\S]*enabled:\s*false/);
-  assert.match(config, /expo-notifications/);
+  assert.match(config, /with-remote-push/);
   assert.match(app, /NotificationHeaderButton/);
   assert.match(app, /NotificationSettings/);
+});
+
+test("inbox-only builds never request OS permissions, tokens or device registration", async () => {
+  const constants = { expoConfig: { extra: { remotePushEnabled: false } } }, calls = [];
+  const storage = { getItem: async () => "true", setItem: async () => {}, removeItem: async () => {} };
+  const secure = { getItemAsync: async () => "old-token", setItemAsync: async () => {}, deleteItemAsync: async () => {} };
+  const notifications = Object.fromEntries(["getPermissionsAsync", "requestPermissionsAsync", "getDevicePushTokenAsync", "addPushTokenListener", "getLastNotificationResponseAsync", "addNotificationResponseReceivedListener", "setNotificationChannelAsync"].map(key => [key, () => { calls.push(key); throw new Error("Unexpected native call"); }]));
+  notifications.setNotificationHandler = () => {};
+  notifications.AndroidImportance = { DEFAULT: 3 };
+  const push = compileLanguageModule(await read("../src/push.ts"), {
+    react: { useEffect: effect => effect() }, "react-native": { Platform: { OS: "android" } },
+    "expo-constants": { default: constants }, "expo-application": {}, "expo-notifications": notifications,
+    "expo-secure-store": secure, "@react-native-async-storage/async-storage": { default: storage },
+  });
+  const api = async () => { calls.push("api"); };
+  assert.equal(await push.pushPermissionState(), "denied");
+  assert.deepEqual(await push.enablePush(api, "en"), { enabled: false, denied: true });
+  await push.disablePush(api);
+  push.usePushRegistration(api, "en", true);
+  push.useNotificationNavigation({ current: null }, true);
+  assert.deepEqual(calls, []);
+  constants.expoConfig.extra.remotePushEnabled = true;
+  assert.equal(push.remotePushConfigured(), true);
+  await assert.rejects(push.enablePush(api, "en"), /Unexpected native call/);
 });
 
 

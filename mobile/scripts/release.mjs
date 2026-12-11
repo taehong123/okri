@@ -23,6 +23,7 @@ const run = (command, args, options = {}) => execFileSync(command, args, {
 });
 const sha256 = file => createHash("sha256").update(readFileSync(file)).digest("hex");
 const version = JSON.parse(readFileSync(path.join(mobileRoot, "package.json"), "utf8")).version;
+const remotePushEnabled = process.env.OKRI_REMOTE_PUSH_ENABLED === "true";
 
 try {
   await preflight({ platform });
@@ -32,7 +33,8 @@ try {
   let source;
   let buildNumber;
   if (platform === "android") {
-    for (const key of ["OKRI_UPLOAD_STORE_FILE", "OKRI_UPLOAD_STORE_PASSWORD", "OKRI_UPLOAD_KEY_ALIAS", "OKRI_UPLOAD_KEY_PASSWORD", "OKRI_GOOGLE_SERVICES_FILE"]) required(key);
+    for (const key of ["OKRI_UPLOAD_STORE_FILE", "OKRI_UPLOAD_STORE_PASSWORD", "OKRI_UPLOAD_KEY_ALIAS", "OKRI_UPLOAD_KEY_PASSWORD"]) required(key);
+    if (remotePushEnabled) required("OKRI_GOOGLE_SERVICES_FILE");
     run(process.execPath, [path.join(mobileRoot, "scripts", "configure-android-release.mjs")]);
     if (process.platform === "win32") {
       run(process.env.ComSpec ?? "C:\\Windows\\System32\\cmd.exe", ["/d", "/s", "/c", "gradlew.bat bundleRelease"], { cwd: path.join(mobileRoot, "android") });
@@ -44,20 +46,17 @@ try {
   } else if (platform === "ios") {
     if (process.platform !== "darwin") throw new Error("iOS must be compiled on the GitHub macOS runner");
     const teamId = required("APPLE_TEAM_ID");
-    const keyId = required("ASC_KEY_ID");
-    const issuerId = required("ASC_ISSUER_ID");
-    const keyPath = required("ASC_KEY_PATH");
     const exportPlist = iosExportOptions(teamId, required("OKRI_IOS_PROFILE_UUID"));
     run("pod", ["install"], { cwd: path.join(mobileRoot, "ios") });
     if (!existsSync(path.join(mobileRoot, "ios", "OKRI.xcworkspace"))) {
       throw new Error("CocoaPods did not create the iOS workspace");
     }
+    run(process.execPath, [path.join(mobileRoot, "scripts", "configure-ios-release.mjs")]);
     const archive = path.join(artifacts, "OKRI.xcarchive");
     const exportPath = path.join(artifacts, "ios-export");
     const exportOptions = path.join(artifacts, "ExportOptions.plist");
     writeFileSync(exportOptions, exportPlist, "utf8");
-    const auth = ["-allowProvisioningUpdates", "-authenticationKeyPath", keyPath, "-authenticationKeyID", keyId, "-authenticationKeyIssuerID", issuerId];
-    run("xcodebuild", ["-workspace", "ios/OKRI.xcworkspace", "-scheme", "OKRI", "-configuration", "Release", "-destination", "generic/platform=iOS", "-archivePath", archive, "DEVELOPMENT_TEAM=" + teamId, "CODE_SIGN_STYLE=Automatic", ...auth, "archive"]);
+    run("xcodebuild", ["-workspace", "ios/OKRI.xcworkspace", "-scheme", "OKRI", "-configuration", "Release", "-destination", "generic/platform=iOS", "-archivePath", archive, "archive"]);
     run("xcodebuild", ["-exportArchive", "-archivePath", archive, "-exportPath", exportPath, "-exportOptionsPlist", exportOptions]);
     const ipa = readdirSync(exportPath).find(file => file.endsWith(".ipa"));
     if (!ipa) throw new Error("Xcode did not produce an IPA");
@@ -82,6 +81,7 @@ try {
     artifactSha256: sha256(destination),
     createdAt: new Date().toISOString(),
     updateLane: "store-binary-only",
+    remotePushEnabled,
   };
   writeFileSync(path.join(artifacts, `okri-${platform}-manifest.json`), JSON.stringify(manifest, null, 2) + "\n", "utf8");
   console.log(JSON.stringify(manifest, null, 2));

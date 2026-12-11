@@ -100,7 +100,7 @@
     "supportsTablet": false,
     "signInWithApple": true,
     "usesNonExemptEncryption": false,
-    "reviewNotes": "OKRI is an authenticated team productivity companion. Sign in with Apple or Google to create an empty personal workspace. Core OKR, Project, Task, Routine and Daily features are available without payment. Push notifications are optional and requested only after the user taps Turn on in More > Settings > Push notifications. Account deletion is in More > Settings. No subscription purchase or external payment steering appears in the app."
+    "reviewNotes": "OKRI is an authenticated team productivity companion. Sign in with Apple or Google to create an empty personal workspace. Core OKR, Project, Task, Routine and Daily features are available without payment. Assignments and summaries are available in the in-app notification inbox. This inbox-only candidate does not request remote push permission. Account deletion is in More > Settings. No subscription purchase or external payment steering appears in the app."
   },
   "googlePlay": {
     "targetAudience": "Adults and workplace teams; not designed for children",
