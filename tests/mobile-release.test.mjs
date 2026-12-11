@@ -82,8 +82,10 @@ test("iOS export uses the explicit app profile and never requires cloud signing"
   assert.match(workflow, /OKRI_IOS_CERTIFICATE_PASSWORD/);
   assert.match(workflow, /APPLE_PROFILE_NAME/);
   assert.match(workflow, /apple-provisioning-profile\.mjs/);
-  assert.doesNotMatch(workflow, /OKRI_IOS_PROFILE_BASE64/);
-  assert.match(workflow, /Entitlements:application-identifier/);
-  assert.match(workflow, /Entitlements:aps-environment/);
+  assert.match(workflow, /OKRI_IOS_PROFILE_BASE64/);
+  assert.match(workflow, /verify-apple-profile\.py/);
+  assert.match(release, /configure-ios-release\.mjs/);
+  assert.doesNotMatch(release, /CODE_SIGN_STYLE=Automatic|allowProvisioningUpdates/);
+  assert.match(workflow, /if: inputs\.remote_push/);
   assert.match(workflow, /security delete-keychain/);
 });

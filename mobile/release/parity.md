@@ -2,6 +2,13 @@
 
 ## 2026-12-11 · 1.2.0 native candidate
 
+- Native notification inbox remains available without remote push credentials.
+  This candidate uses inbox-only mode: no permission request, token registration
+  or inactive push controls. Remote delivery needs an explicitly enabled binary,
+  reviewed Firebase/APNs credentials and server configuration. Android uses the
+  existing upload identity; iOS archive/export use the approved profile after
+  app/team, expiration, distribution, certificate and Apple-sign-in validation.
+
 - Native parity: priority then due-date ordering in Today, Project, child Task,
   Routine and Gantt lists, with alternate due sorting on Projects and Gantt.
 - Gantt keeps the work labels fixed while the entire dated range scrolls, including

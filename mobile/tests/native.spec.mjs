@@ -112,14 +112,14 @@ test("schedule and OKR tree open with keyboard-accessible controls", async ({ pa
 });
 test("notification inbox and settings stay readable on a narrow screen", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
-  await page.goto("/?lang=en&theme=dark");
+  await page.goto("/?lang=en&theme=dark&remotePush=1");
   await page.getByRole("button", { name: "Notifications", exact: true }).click();
   await expect(page.getByText("A new Task was assigned to you", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: /A new Task was assigned to you.*Categorize signup failures/ })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await mkdir(screenshots, { recursive: true });
   await page.screenshot({ path: new URL("notifications-en-dark.png", screenshots).pathname.replace(/^\/([A-Z]:)/, "$1") });
-  await page.goto("/?lang=en&theme=dark");
+  await page.goto("/?lang=en&theme=dark&remotePush=1");
   await page.getByRole("tab", { name: "More", exact: true }).click();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.getByRole("button", { name: "Push notifications", exact: true }).click();
@@ -127,6 +127,22 @@ test("notification inbox and settings stay readable on a narrow screen", async (
   await expect(page.getByText("Morning work summary", { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: new URL("notification-settings-en-dark.png", screenshots).pathname.replace(/^\/([A-Z]:)/, "$1") });
+});
+
+test("inbox-only builds keep notifications and omit inactive push controls", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto("/?lang=en&theme=dark");
+  await page.getByRole("button", { name: "Notifications", exact: true }).click();
+  await expect(page.getByText("A new Task was assigned to you", { exact: true })).toBeVisible();
+  await page.goto("/?lang=en&theme=dark");
+  await page.getByRole("tab", { name: "More", exact: true }).click();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("button", { name: "Notifications", exact: true }).click();
+  await expect(page.getByText("Check notifications in the app", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Turn on notifications on this device", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("switch")).toHaveCount(0);
+  expect(await page.evaluate(() => window.__OKRI_PREVIEW__.writes.filter(row => /notifications/.test(row.path)))).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
 

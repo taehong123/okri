@@ -11,6 +11,7 @@ import { Select } from "./editor";
 import type { Routes } from "../types";
 import { ApiError } from "../api";
 import { ReleaseStatus } from "../release-status";
+import { remotePushConfigured } from "../push";
 
 export function MoreScreen() {
   const { t } = useApp(), nav = useNavigation<NativeStackNavigationProp<Routes>>();
@@ -42,7 +43,7 @@ export function SettingsScreen() {
     <Select label={t("워크스페이스")} value={data?.team.workspace?.id || ""} options={(data?.workspaces || []).filter(w => !w.scheduledDeletionAt).map(w => ({ id: w.id, label: w.name }))} onChange={id => void run(() => switchWorkspace(id))} enabled={!busy} />
     <Select label={t("언어")} value={language} options={languages.map(l => ({ id: l.id, label: l.name }))} onChange={id => void run(() => setLanguage(id as typeof language))} />
     <Select label={t("테마")} value={theme.mode} options={THEMES.map(th => ({ id: th.mode, label: t(th.label) }))} onChange={id => void run(() => setTheme(id as typeof theme.mode))} />
-    <View><Row icon={Bell} onPress={() => nav.navigate("NotificationSettings")}><Txt>{t("푸시 알림")}</Txt></Row><Row icon={CircleHelp} onPress={() => void Linking.openURL("https://okri.ai/guide")}><Txt>{t("이용 안내")}</Txt></Row>
+    <View><Row icon={Bell} onPress={() => nav.navigate("NotificationSettings")}><Txt>{t(remotePushConfigured() ? "푸시 알림" : "알림")}</Txt></Row><Row icon={CircleHelp} onPress={() => void Linking.openURL("https://okri.ai/guide")}><Txt>{t("이용 안내")}</Txt></Row>
       <Row onPress={() => void Linking.openURL("https://okri.ai/privacy")}><Txt>{t("개인정보 처리방침")}</Txt></Row>
       <Row onPress={() => void Linking.openURL("https://okri.ai/terms")}><Txt>{t("이용약관")}</Txt></Row>
     </View>

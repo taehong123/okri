@@ -56,10 +56,19 @@ logs the user out, erases a draft, or points to an untrusted update URL.
 2. **Android store binary**: local Gradle release AAB signed with the stable upload
    key. First upload is manual; later internal-track uploads may use a restricted
    Google Play service account.
-3. **iOS store binary**: Xcode archive on GitHub macOS using the App Store Connect
-   API key for development signing, then manual distribution export using the
-   approved Apple Distribution identity and the explicit `ai.okri.app` App Store
-   profile. Upload to TestFlight with the existing Developer-role API key.
+3. **iOS store binary**: Xcode archive and manual distribution export on GitHub
+   macOS using the approved Apple Distribution identity and the explicit
+   `ai.okri.app` App Store profile. Verify its signature, expiry, app/team,
+   certificate and required capabilities before installing it. Upload to
+   TestFlight with the existing Developer-role API key. Building with an existing
+   profile does not require Developer Portal profile-creation access.
+
+Remote push is an explicit binary build option, disabled until the delivery server
+and platform credentials are configured. Inbox-only builds retain the in-app inbox
+and do not prompt for remote push permission or display activation controls.
+Push-enabled builds still require Firebase configuration or a production APNs
+profile. The artifact manifest records this option; enabling it requires a new
+reviewed binary and matching device evidence.
 
 There is no JavaScript OTA lane. Copy, translations, assets, feature code, SDKs,
 permissions, authentication and payments all reach installed mobile users through

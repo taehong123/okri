@@ -2,6 +2,7 @@ import { useEffect, type RefObject } from "react";
 import { Platform } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Application from "expo-application";
+import Constants from "expo-constants";
 import * as Notifications from "expo-notifications";
 import * as SecureStore from "expo-secure-store";
 import type { NavigationContainerRef } from "@react-navigation/native";
@@ -12,6 +13,10 @@ const ENABLED_KEY = "okri.native.push-enabled";
 const TOKEN_KEY = "okri.native.push-token";
 const CHANNEL_ID = "work-updates";
 const isNativePlatform = Platform.OS === "android" || Platform.OS === "ios";
+
+export function remotePushConfigured() {
+  return Constants.expoConfig?.extra?.remotePushEnabled === true;
+}
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -68,13 +73,13 @@ async function sendRegistration(api: Api, token: string, locale: Language) {
 }
 
 export async function pushPermissionState() {
-  if (!isNativePlatform) return "denied" as const;
+  if (!remotePushConfigured() || !isNativePlatform) return "denied" as const;
   const permission = await Notifications.getPermissionsAsync();
   return granted(permission) ? "granted" as const : permission.canAskAgain ? "prompt" as const : "denied" as const;
 }
 
 export async function enablePush(api: Api, locale: Language) {
-  if (!isNativePlatform) return { enabled: false, denied: true };
+  if (!remotePushConfigured() || !isNativePlatform) return { enabled: false, denied: true };
   await ensureAndroidChannel();
   let permission = await Notifications.getPermissionsAsync();
   if (!granted(permission) && permission.canAskAgain) permission = await Notifications.requestPermissionsAsync();
@@ -85,7 +90,7 @@ export async function enablePush(api: Api, locale: Language) {
 }
 
 export async function disablePush(api: Api) {
-  if (!isNativePlatform) return;
+  if (!remotePushConfigured() || !isNativePlatform) return;
   const token = await SecureStore.getItemAsync(TOKEN_KEY);
   if (token) await api("/api/mobile/v1/notifications/devices", {
     method: "DELETE",
@@ -96,7 +101,7 @@ export async function disablePush(api: Api) {
 
 export function usePushRegistration(api: Api, locale: Language, signedIn: boolean) {
   useEffect(() => {
-    if (!signedIn || !isNativePlatform) return;
+    if (!signedIn || !remotePushConfigured() || !isNativePlatform) return;
     let active = true;
     async function refresh() {
       if ((await AsyncStorage.getItem(ENABLED_KEY)) !== "true" || !active) return;
@@ -113,7 +118,7 @@ export function usePushRegistration(api: Api, locale: Language, signedIn: boolea
 
 export function useNotificationNavigation(ref: RefObject<NavigationContainerRef<Routes> | null>, signedIn: boolean) {
   useEffect(() => {
-    if (!signedIn || !isNativePlatform) return;
+    if (!signedIn || !remotePushConfigured() || !isNativePlatform) return;
     const handled = new Set<string>();
     async function open(response: Notifications.NotificationResponse | null | undefined) {
       if (!response || handled.has(response.notification.request.identifier)) return;

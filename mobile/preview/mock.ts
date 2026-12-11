@@ -1,4 +1,5 @@
 import { aggregatePerformance } from "../../lib/kr-performance-model";
+import Constants from "expo-constants";
 import { today, plusDays } from "../src/model";
 import type { Bootstrap, Daily, Item, Session } from "../src/types";
 export const previewSession: Session = { accessToken: "okri_native_preview_only", expiresAt: "2099-01-01T00:00:00Z", user: { id: "preview-user", email: "alex@example.test", displayName: "Alex Kim" } };
@@ -40,6 +41,7 @@ function dashboard(): Daily {
 }
 export const controls = { writes: [] as { path: string; method: string; body: any }[], failure: 0, delay: 0 };
 export function installPreview() {
+  if (Constants.expoConfig) Constants.expoConfig.extra = { ...Constants.expoConfig.extra, remotePushEnabled: params.get("remotePush") === "1" };
   localStorage.setItem("okri.native.language", lang); localStorage.setItem("okri.native.theme", params.get("theme") || "white");
   const network = globalThis.fetch;
   (globalThis as any).__OKRI_PREVIEW__ = controls;

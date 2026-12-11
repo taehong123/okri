@@ -43,6 +43,8 @@ const extra: Record<string, [string, string, string, string]> = {
   "새 알림이 없습니다.": ["No new notifications.", "新しい通知はありません。", "没有新通知。", "No hay notificaciones nuevas."],
   "업무가 배정되거나 아침 요약이 준비되면 여기에 표시됩니다.": ["Assignments and morning summaries appear here.", "業務の割り当てや朝の要約がここに表示されます。", "任务分配和晨间摘要会显示在这里。", "Las asignaciones y los resúmenes matutinos aparecen aquí."],
   "푸시 알림": ["Push notifications", "プッシュ通知", "推送通知", "Notificaciones push"],
+  "앱에서 알림 확인": ["Check notifications in the app", "アプリで通知を確認", "在应用中查看通知", "Consulta las notificaciones en la app"],
+  "업무 배정과 요약은 앱의 알림 목록에서 확인할 수 있습니다.": ["Find assignments and summaries in the app’s notification list.", "業務の割り当てと要約は、アプリの通知一覧で確認できます。", "可在应用的通知列表中查看任务分配和摘要。", "Consulta las asignaciones y los resúmenes en la lista de notificaciones de la app."],
   "알림 권한이 꺼져 있습니다.": ["Notification permission is off.", "通知の権限がオフです。", "通知权限已关闭。", "El permiso de notificaciones está desactivado."],
   "기기 설정에서 OKRI 알림을 허용해 주세요.": ["Allow OKRI notifications in device settings.", "端末の設定でOKRIの通知を許可してください。", "请在设备设置中允许 OKRI 通知。", "Permite las notificaciones de OKRI en los ajustes del dispositivo."],
   "이 기기의 알림 설정을 변경하지 못했습니다.": ["Could not change notification settings on this device.", "この端末の通知設定を変更できませんでした。", "无法更改此设备的通知设置。", "No se pudo cambiar la configuración de notificaciones de este dispositivo."],
