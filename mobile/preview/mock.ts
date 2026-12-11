@@ -1,3 +1,4 @@
+import { aggregatePerformance } from "../../lib/kr-performance-model";
 import { today, plusDays } from "../src/model";
 import type { Bootstrap, Daily, Item, Session } from "../src/types";
 export const previewSession: Session = { accessToken: "okri_native_preview_only", expiresAt: "2099-01-01T00:00:00Z", user: { id: "preview-user", email: "alex@example.test", displayName: "Alex Kim" } };
@@ -25,6 +26,11 @@ const bootstrap: Bootstrap = {
   items: [item("o", "objective", w[0], null), item("kr", "key_result", w[1], "o"), item("i", "initiative", w[2], "kr"), item("p1", "project", w[3], "i", plusDays(today(), -2)), item("p2", "project", w[4], "i"), item("t1", "task", w[5], "p1", plusDays(today(), -1)), item("t2", "task", w[6], "p1"), { ...item("t3", "task", w[9], null), routineId: "r1" }],
   routines: [{ id: "r1", title: w[8], description: "", cadence: "daily", active: true, completed: false, systemKey: null, assigneeMemberId: member.id }],
 };
+if (params.get("gantt") === "long") {
+  bootstrap.items.find(row => row.id === "p2")!.dueDate = plusDays(today(), 120);
+  bootstrap.items.find(row => row.id === "t2")!.dueDate = plusDays(today(), 150);
+  bootstrap.items.find(row => row.id === "p2")!.priority = "urgent";
+}
 let draft: Daily["draft"] = { yesterdayNote: "", todayNote: "", blockersNote: "", selectedTaskIds: [], selectedWorkIds: [], selectedYesterdayWorkIds: [], noPlannedTasks: false, skipReason: null, skipNote: "" };
 let submitted: Daily["latestSubmission"] = null;
 function dashboard(): Daily {
@@ -47,6 +53,21 @@ export function installPreview() {
     if (controls.delay) await new Promise(resolve => setTimeout(resolve, controls.delay));
     if (controls.failure) { const status = controls.failure; controls.failure = 0; return Response.json({ error: "Mock failure" }, { status }); }
     if (method === "GET" && url.pathname === "/api/mobile/v1/bootstrap") return Response.json(bootstrap);
+    if (method === "GET" && url.pathname === "/api/mobile/v1/metrics") {
+      const q = url.searchParams, first = today().slice(0, 7) + "-01";
+      if (q.get("view") === "display") return Response.json({ settings: { mode: "default", increment: null, revision: 0, updatedAt: null } });
+      if (q.get("view") === "comparisons") return Response.json({ asOf: today(), comparisons: params.get("comparison") === "partial" ? [{ kind: "mom", previous: { start: plusDays(first, -30), end: plusDays(today(), -30) }, current: { start: first, end: today() }, previousValue: 0, currentValue: 2, change: 2, percent: null, aggregation: "sum", unit: "시간", direction: "increase", favorable: true, display: { previousValue: "0시간", currentValue: "2시간", change: "+2시간", percent: null } }] : [] });
+      if (q.get("view") === "rollup") return Response.json({ lastSuccessAt: new Date().toISOString(), accumulatedThrough: plusDays(today(), -1) });
+      const rule = { source: "projects" as const, input: "events" as const, aggregation: "sum" as const, period: "monthly" as const, baseline: 0, target: 100, direction: "increase" as const, unit: "시간", timezone: "Asia/Seoul", start: null, end: null };
+      const rows = params.get("metric") === "empty" ? [] : [{ id: "performance-1", date: first, recordedAt: new Date().toISOString(), value: 25.838095, projectId: "p1", title: w[3], unit: rule.unit, source: rule.source, input: rule.input, isEstimate: true, basis: "Preview", sourceKey: "preview-1" }, { id: "performance-2", date: today(), recordedAt: new Date().toISOString(), value: 23.85, projectId: "p2", title: w[4], unit: rule.unit, source: rule.source, input: rule.input, isEstimate: true, basis: "Preview", sourceKey: "preview-2" }];
+      const performance = aggregatePerformance({ rules: [{ revision: 1, effectiveDate: first, recordedAt: new Date().toISOString(), value: rule }], projects: [], entries: rows, samples: [], stops: [] }, { asOf: today(), grain: (q.get("grain") || "day") as "day" | "week" | "month", includeEstimates: true, ...(q.get("start") && q.get("end") ? { range: { start: q.get("start")!, end: q.get("end")! } } : {}) }, new Date());
+      if (q.get("view") === "ledger") {
+        const entries = rows.filter(row => !q.get("projectId") || row.projectId === q.get("projectId")).map(row => ({ ...row, status: "applied", exclusionReason: null }));
+        return Response.json({ entries, nextOffset: null, count: entries.length });
+      }
+      return Response.json({ keyResult: bootstrap.items.find(row => row.id === "kr"), performance, timezone: rule.timezone, asOf: today(), calculatedAt: new Date().toISOString() });
+    }
+
     if (url.pathname === "/api/mobile/v1/daily-scrum") {
       if (method === "PUT") draft = body;
       return Response.json(dashboard());

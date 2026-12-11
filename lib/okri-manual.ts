@@ -1,6 +1,6 @@
 import { slackWorkGuideText } from "./slack-work-command-guide";
 
-export const OKRI_MANUAL_VERSION = "2026-11-18";
+export const OKRI_MANUAL_VERSION = "2026-12-11";
 export const MANUAL_SURFACES = ["web", "slack", "mcp"] as const;
 export type ManualSurface = (typeof MANUAL_SURFACES)[number];
 
@@ -15,6 +15,7 @@ export const OKRI_MANUAL_ARTICLES: readonly ManualArticle[] = [
 기존 업무를 확인·수정할 때는 해당 항목의 상세를 엽니다. 내 업무에서는 담당 업무를 확인하고 기한순/우선순위순으로 정렬합니다.
 초대 링크로 참여한 사람은 초대된 워크스페이스를 확인하세요. 개인 워크스페이스와 팀 워크스페이스의 데이터는 서로 다릅니다.
 예시: "OKR과 Project는 어떻게 달라?", "프로젝트 생성 방법 알려줘", "Slack에서 가능한 명령어 전부 알려줘".
+모바일 1.2.0 후보에는 우선순위·기한 정렬, 전체 마감 범위 간트와 KR 현재·기간·누적 실적, 비교, 프로젝트별 기여와 원장 조회가 있습니다. 측정 규칙·API 연결 편집과 원장 정정은 웹·MCP에서 합니다. 후보 준비는 스토어 공개 배포 완료를 뜻하지 않으며 설치 앱은 스토어 업데이트가 필요합니다.
 이 매뉴얼은 제품 사용법이며 현재 계정의 연결 성공 여부나 실제 업무 현황을 증명하지 않습니다.`,
   },
   {

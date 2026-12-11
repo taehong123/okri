@@ -40,7 +40,7 @@ try {
       run("./gradlew", ["bundleRelease"], { cwd: path.join(mobileRoot, "android") });
     }
     source = path.join(mobileRoot, "android", "app", "build", "outputs", "bundle", "release", "app-release.aab");
-    buildNumber = process.env.OKRI_ANDROID_VERSION_CODE ?? "5";
+    buildNumber = process.env.OKRI_ANDROID_VERSION_CODE ?? "6";
   } else if (platform === "ios") {
     if (process.platform !== "darwin") throw new Error("iOS must be compiled on the GitHub macOS runner");
     const teamId = required("APPLE_TEAM_ID");
@@ -62,7 +62,7 @@ try {
     const ipa = readdirSync(exportPath).find(file => file.endsWith(".ipa"));
     if (!ipa) throw new Error("Xcode did not produce an IPA");
     source = path.join(exportPath, ipa);
-    buildNumber = process.env.OKRI_IOS_BUILD_NUMBER ?? "2";
+    buildNumber = process.env.OKRI_IOS_BUILD_NUMBER ?? "3";
   } else {
     throw new Error("Select android or ios explicitly");
   }

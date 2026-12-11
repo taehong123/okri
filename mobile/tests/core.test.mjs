@@ -5,7 +5,8 @@ import ts from "../../node_modules/typescript/lib/typescript.js";
 import { compileLanguageModule, catalogs, language } from "../../tests/helpers/language-fixture.mjs";
 
 const read = path => readFile(new URL(path, import.meta.url), "utf8");
-const model = compileLanguageModule(await read("../src/model.ts"));
+const sort = compileLanguageModule(await read("../../lib/my-work-sort.ts"));
+const model = compileLanguageModule(await read("../src/model.ts"), { "../../lib/my-work-sort": sort });
 const i18n = compileLanguageModule(await read("../src/i18n.ts"), {
   "../../lib/language": language,
   ...Object.fromEntries(Object.entries(catalogs).map(([key, module]) => [`../../lib/locales/${key}`, module])),
@@ -86,4 +87,20 @@ test("notifications use native device tokens without Expo account or OTA deliver
   assert.match(config, /expo-notifications/);
   assert.match(app, /NotificationHeaderButton/);
   assert.match(app, /NotificationSettings/);
+});
+
+
+test("native default ordering prioritizes urgency then due date and preserves manual due sorting", () => {
+  const items = [{ id: "low", priority: "low", dueDate: "2026-01-01" }, { id: "urgent-late", priority: "urgent", dueDate: "2026-12-31" }, { id: "urgent-early", priority: "urgent", dueDate: "2026-12-10" }, { id: "urgent-none", priority: "urgent", dueDate: null }];
+  assert.deepEqual(model.sortMyWorkItems(items, "priority").map(row => row.id), ["urgent-early", "urgent-late", "urgent-none", "low"]);
+  assert.equal(model.sortMyWorkItems(items, "due")[0].id, "low");
+});
+test("both gantt scales include the last child deadline and month boundaries", () => {
+  for (const scale of [14, 30]) {
+    const range = model.ganttDates([{ dueDate: "2026-12-31" }, { dueDate: "2027-04-02" }, { dueDate: null }], "2026-12-11", scale);
+    assert.ok(range.start <= "2026-12-11"); assert.ok(range.end >= "2027-04-02");
+    assert.equal(range.count, model.dayOffset(range.end, range.start) + 1);
+  }
+  const month = model.ganttDates([], "2027-02-11", 30);
+  assert.equal(month.end, "2027-02-28");
 });

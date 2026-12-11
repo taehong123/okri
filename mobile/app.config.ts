@@ -1,14 +1,14 @@
 import type { ExpoConfig } from "expo/config";
 
-const androidVersionCode = Number.parseInt(process.env.OKRI_ANDROID_VERSION_CODE ?? "5", 10);
-const iosBuildNumber = process.env.OKRI_IOS_BUILD_NUMBER ?? "2";
+const androidVersionCode = Number.parseInt(process.env.OKRI_ANDROID_VERSION_CODE ?? "6", 10);
+const iosBuildNumber = process.env.OKRI_IOS_BUILD_NUMBER ?? "3";
 if (!Number.isInteger(androidVersionCode) || androidVersionCode < 1 || !/^\d+$/.test(iosBuildNumber)) {
   throw new Error("Store build numbers must be positive integers");
 }
 const config: ExpoConfig = {
   name: "OKRI",
   slug: "okri",
-  version: "1.1.0",
+  version: "1.2.0",
   runtimeVersion: { policy: "fingerprint" },
   updates: {
     // Store binaries are the only production update lane. No Expo account or OTA service is used.

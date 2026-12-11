@@ -10,6 +10,8 @@ export type SlackWorkGuideGroup = {
   entries: readonly SlackWorkGuideEntry[];
 };
 
+export const SLACK_MOBILE_GUIDE = "모바일 1.2.0 후보는 우선순위·기한 정렬, 전체 마감 범위 간트, KR 실적·추세·원장 조회를 지원합니다. 측정 설정·원장 정정은 웹·MCP에서 합니다. 설치한 앱에는 스토어 업데이트가 필요하며 후보 준비가 공개 배포 완료를 뜻하지 않습니다.";
+
 export const SLACK_INVITE_LINK_GUIDE = "외부 MCP에서 get_workspace_invite_link로 현재 워크스페이스의 유효한 공동 초대링크만 조회합니다. 없으면 없다고 반환하며 조회·생성 모두 메일을 보내지 않습니다. create_workspace_invite_link는 관리자만 실행하고 기본 가입 역할은 일반 멤버입니다. Slack AI에는 초대링크 관리 도구를 제공하지 않습니다.";
 export const SLACK_DAILY_REPORT_GUIDE = "보고 스레드는 웹·외부 MCP에서 설정합니다. Project 아래 Task와 담당자를 모으며, 지정 시각·전원 작성 또는 마감·수동 요청을 선택합니다. 저장한 지침은 MCP 초안 작성 시 다시 읽고, 공유 전 지정한 팀장의 Slack DM 승인을 받습니다. Slack AI에는 보고 설정 도구를 제공하지 않습니다.";
 
@@ -63,6 +65,7 @@ export function slackWorkGuideText(t: GuideTranslator) {
     t(SLACK_TICKET_SETUP_GUIDE),
     t(SLACK_TICKET_CLASSIFICATION_GUIDE),
     t(SLACK_DAILY_REPORT_GUIDE),
+    t(SLACK_MOBILE_GUIDE),
     t(SLACK_INVITE_LINK_GUIDE),
   ];
   for (const group of SLACK_WORK_GUIDE_GROUPS) {

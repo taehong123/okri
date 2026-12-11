@@ -6,7 +6,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Check, Circle, CircleCheck, FolderKanban, Plus, Repeat2 } from "lucide-react-native";
 import { useApp, useBootstrap } from "../context";
 import { Badge, Button, ErrorState, Field, IconButton, Loading, Row, Screen, Txt } from "../ui";
-import { activeItems, complete, myTasks, overdue, today } from "../model";
+import { activeItems, complete, myTasks, overdue, sortMyWorkItems, today } from "../model";
 import type { Bootstrap, Item, Routes } from "../types";
 
 export const statusText: Record<string, string> = { backlog: "대기", todo: "할 일", policy_discussion: "정책 논의", in_progress: "진행 중", developing: "개발 중", development_done: "개발 완료", done: "완료", blocked: "막힘", archived: "보관됨" };
@@ -56,14 +56,15 @@ export function TodayScreen() {
   </Screen>;
 }
 export function ProjectsScreen() {
-  const query = useBootstrap(), { t } = useApp(), nav = useNavigation<NativeStackNavigationProp<Routes>>(), [search, setSearch] = useState(""), [showDone, setShowDone] = useState(false);
+  const query = useBootstrap(), { t } = useApp(), nav = useNavigation<NativeStackNavigationProp<Routes>>(), [search, setSearch] = useState(""), [showDone, setShowDone] = useState(false), [sort, setSort] = useState<"priority" | "due">("priority");
   if (query.isPending) return <Loading />;
   if (!query.data) return <Screen><ErrorState retry={() => void query.refetch()} /></Screen>;
-  const data = query.data, projects = activeItems(data).filter(i => i.kind === "project" && (showDone || !complete(i.status)) && i.title.toLocaleLowerCase().includes(search.toLocaleLowerCase()));
+  const data = query.data, projects = sortMyWorkItems(activeItems(data).filter(i => i.kind === "project" && (showDone || !complete(i.status)) && i.title.toLocaleLowerCase().includes(search.toLocaleLowerCase())), sort);
   return <Screen refresh={() => void query.refetch()} refreshing={query.isRefetching}>
     <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}><Txt role="title">{t("Project")}</Txt>{data.team.currentRole !== "viewer" && <IconButton icon={Plus} label={t("Project 만들기")} onPress={() => nav.navigate("Editor", { kind: "project" })} />}</View>
     <Field label={t("검색")} value={search} onChangeText={setSearch} autoCorrect={false} returnKeyType="search" />
     <Button secondary icon={showDone ? Check : undefined} label={t("완료 포함")} onPress={() => setShowDone(v => !v)} />
+    <View style={{ flexDirection: "row", gap: 8 }}><Button compact secondary={sort !== "priority"} label={t("우선순위순")} onPress={() => setSort("priority")} /><Button compact secondary={sort !== "due"} label={t("기한순")} onPress={() => setSort("due")} /></View>
     <View>{projects.map(project => <Row key={project.id} icon={FolderKanban} onPress={() => nav.navigate("Item", { id: project.id })}>
       <Txt>{project.title}</Txt><View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}><Badge danger={overdue(project)}>{t(overdue(project) ? "기한 초과" : statusText[project.status])}</Badge><Txt role="meta" muted>{project.dueDate || t("기한 없음")} · {project.progress}%</Txt></View>
     </Row>)}</View>

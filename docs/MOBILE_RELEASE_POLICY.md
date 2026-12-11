@@ -118,10 +118,11 @@ change.
    submission failures, then deliberately advance the rollout.
 7. Record full availability independently for Android and iOS.
 
-The new personal Google Play account currently shows the production-access gate:
-at least 12 opted-in closed testers for 14 consecutive days. Internal testing and
-store setup can proceed immediately; public production cannot bypass that gate.
-Recheck the Console because Google can change account-specific requirements.
+Verified 2026-12-11: OKRI (`ai.okri.mobile`) is in the yeniverse organization
+account, with version 1.0.0 (4) fully available in production. The historical
+personal-account closed-test gate is not the current release status of this app.
+Recheck the selected app and account-specific Console requirements before submission.
+
 
 ## Rollback and incidents
 
