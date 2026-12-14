@@ -1,0 +1,152 @@
+name: Native startup checks
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/mobile-startup.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      OKRI_REMOTE_PUSH_ENABLED: 'false'
+      ORG_GRADLE_PROJECT_reactNativeArchitectures: x86_64
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.20.0'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: npm ci --prefix mobile
+      - name: Locate Android command-line tools before compiling
+        run: |
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          if [ ! -x "$tools/sdkmanager" ]; then
+            manager="$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | sort -V | tail -1)"
+            test -x "$manager"
+            tools="$(dirname "$manager")"
+          fi
+          test -x "$tools/avdmanager"
+          echo "$tools" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+      - name: Prepare a device shared by the SDK tools and emulator
+        run: |
+          export ANDROID_USER_HOME="$HOME/.android"
+          export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          {
+            echo "ANDROID_USER_HOME=$ANDROID_USER_HOME"
+            echo "ANDROID_EMULATOR_HOME=$ANDROID_EMULATOR_HOME"
+            echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME"
+          } >> "$GITHUB_ENV"
+          image='system-images;android-35;google_apis;x86_64'
+          sdkmanager "emulator" "platform-tools" "$image"
+          echo no | avdmanager create avd --name check --package "$image" --path "$ANDROID_AVD_HOME/check.avd"
+          test -s "$ANDROID_AVD_HOME/check.avd/config.ini"
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx check
+      - name: Create a disposable test identity on this runner only
+        run: |
+          test -c /dev/kvm
+          sudo chgrp "$(id -gn)" /dev/kvm
+          sudo chmod g+rw /dev/kvm
+          password="$(openssl rand -hex 16)"
+          echo "::add-mask::$password"
+          keytool -genkeypair -keystore "$RUNNER_TEMP/test.jks" -alias smoke \
+            -keyalg RSA -keysize 2048 -validity 1 -dname "CN=Local simulator" \
+            -storepass "$password" -keypass "$password"
+          {
+            echo "OKRI_UPLOAD_STORE_FILE=$RUNNER_TEMP/test.jks"
+            echo "OKRI_UPLOAD_KEY_ALIAS=smoke"
+            echo "OKRI_UPLOAD_STORE_PASSWORD=$password"
+            echo "OKRI_UPLOAD_KEY_PASSWORD=$password"
+          } >> "$GITHUB_ENV"
+      - name: Build the minified release APK for the emulator
+        working-directory: mobile
+        env:
+          NODE_ENV: production
+        run: |
+          node scripts/release-preflight.mjs
+          node node_modules/expo/bin/cli prebuild --platform android --clean --no-install
+          node scripts/configure-android-release.mjs
+          cd android
+          ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 --max-workers=2
+          test -s app/build/outputs/mapping/release/mapping.txt
+      - name: Verify cold start without signing in
+        timeout-minutes: 12
+        run: |
+          "$ANDROID_HOME/emulator/emulator" -avd check -no-window -no-audio -no-snapshot \
+            -gpu swiftshader -no-boot-anim -no-metrics > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" || true' EXIT
+          for i in {1..90}; do
+            kill -0 "$pid" || { tail -50 "$RUNNER_TEMP/emulator.log"; exit 1; }
+            if adb get-state 2>/dev/null | grep -q device; then break; fi
+            sleep 2
+          done
+          for i in {1..90}; do
+            if adb shell getprop sys.boot_completed | grep -q 1; then break; fi
+            sleep 2
+          done
+          adb shell getprop sys.boot_completed | grep -q 1
+          adb shell input keyevent KEYCODE_WAKEUP
+          adb shell wm dismiss-keyguard
+          adb install mobile/android/app/build/outputs/apk/release/app-release.apk
+          adb logcat -c
+          adb shell am start -W -n ai.okri.mobile/.MainActivity
+          for i in {1..12}; do
+            sleep 3
+            adb shell uiautomator dump /sdcard/login.xml || continue
+            adb exec-out cat /sdcard/login.xml > "$RUNNER_TEMP/login.xml"
+            if grep -q 'package="ai.okri.mobile"' "$RUNNER_TEMP/login.xml" \
+              && grep -q 'OKRI' "$RUNNER_TEMP/login.xml" && grep -q 'Google' "$RUNNER_TEMP/login.xml"; then
+              sleep 4
+              adb shell pidof ai.okri.mobile
+              echo 'OKRI sign-in screen rendered'
+              exit 0
+            fi
+          done
+          adb logcat -d -b crash | tail -80
+          exit 1
+
+  ios:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.20.0'
+      - run: npm ci --prefix mobile
+      - name: Compile the device release configuration without signing or distribution
+        working-directory: mobile
+        env:
+          NODE_ENV: production
+          OKRI_REMOTE_PUSH_ENABLED: 'false'
+        run: |
+          xcodebuild -version
+          sdk="$(xcrun --sdk iphoneos --show-sdk-version)"
+          echo "iPhoneOS SDK $sdk"
+          test "${sdk%%.*}" -ge 27
+          node scripts/release-preflight.mjs --ios
+          node node_modules/expo/bin/cli prebuild --platform ios --clean --no-install
+          cd ios
+          grep -q 'EXExpoAppSceneDelegate' OKRI/Info.plist
+          grep -q 'ExpoReactNativeFactoryProvider' OKRI/AppDelegate.swift
+          pod install
+          xcodebuild -workspace OKRI.xcworkspace -scheme OKRI -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/derived" \
+            CODE_SIGNING_ALLOWED=NO -quiet build
+          test -s "$RUNNER_TEMP/derived/Build/Products/Release-iphoneos/OKRI.app/OKRI"

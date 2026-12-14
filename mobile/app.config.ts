@@ -52,6 +52,7 @@ const config: ExpoConfig = {
     blockedPermissions: ["android.permission.RECORD_AUDIO", "android.permission.READ_MEDIA_IMAGES", "android.permission.READ_MEDIA_VIDEO", "android.permission.READ_EXTERNAL_STORAGE", "android.permission.WRITE_EXTERNAL_STORAGE", "android.permission.SYSTEM_ALERT_WINDOW"],
   },
   plugins: [
+    ["expo-build-properties", { ios: { enableSceneSupport: true } }],
     "expo-secure-store", "expo-web-browser", "expo-localization", "expo-apple-authentication", "expo-asset", "@react-native-community/datetimepicker",
     ["./plugins/with-remote-push.cjs", { enabled: remotePushEnabled }],
     ["expo-font", { fonts: ["./assets/PretendardVariable.ttf"] }],

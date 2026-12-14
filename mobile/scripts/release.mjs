@@ -46,6 +46,11 @@ try {
   } else if (platform === "ios") {
     if (process.platform !== "darwin") throw new Error("iOS must be compiled on the GitHub macOS runner");
     const teamId = required("APPLE_TEAM_ID");
+    const ios = path.join(mobileRoot, "ios", "OKRI");
+    if (!readFileSync(path.join(ios, "Info.plist"), "utf8").includes("EXExpoAppSceneDelegate") ||
+        !readFileSync(path.join(ios, "AppDelegate.swift"), "utf8").includes("ExpoReactNativeFactoryProvider")) {
+      throw new Error("iOS scene startup is missing from the generated project");
+    }
     const exportPlist = iosExportOptions(teamId, required("OKRI_IOS_PROFILE_UUID"));
     run("pod", ["install"], { cwd: path.join(mobileRoot, "ios") });
     if (!existsSync(path.join(mobileRoot, "ios", "OKRI.xcworkspace"))) {

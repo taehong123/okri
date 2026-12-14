@@ -2,6 +2,10 @@
 
 ## 2026-12-14 · Store build settings
 
+- The iOS 27 candidate uses Expo's UIKit scene delegate for window creation and
+  React Native startup. Verify a cold launch and the return from sign-in on an
+  iOS 27 device. Android build 7 was cut before this iOS-only change.
+
 - Native packaging only. Android 7 enables R8 with the optimized Android rules
   and retains the release mapping. iOS 4 selects the Xcode 27 runner and checks
   the iPhoneOS SDK before loading signing material. Neither build number is a
