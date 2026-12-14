@@ -39,6 +39,22 @@ jobs:
           test -x "$tools/avdmanager"
           echo "$tools" >> "$GITHUB_PATH"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+      - name: Prepare a device shared by the SDK tools and emulator
+        run: |
+          export ANDROID_USER_HOME="$HOME/.android"
+          export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          {
+            echo "ANDROID_USER_HOME=$ANDROID_USER_HOME"
+            echo "ANDROID_EMULATOR_HOME=$ANDROID_EMULATOR_HOME"
+            echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME"
+          } >> "$GITHUB_ENV"
+          image='system-images;android-35;google_apis;x86_64'
+          sdkmanager "emulator" "platform-tools" "$image"
+          echo no | avdmanager create avd --name check --package "$image" --path "$ANDROID_AVD_HOME/check.avd"
+          test -s "$ANDROID_AVD_HOME/check.avd/config.ini"
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx check
       - name: Create a disposable test identity on this runner only
         run: |
           test -c /dev/kvm
@@ -69,14 +85,15 @@ jobs:
       - name: Verify cold start without signing in
         timeout-minutes: 12
         run: |
-          image='system-images;android-35;google_apis;x86_64'
-          sdkmanager "emulator" "platform-tools" "$image"
-          echo no | avdmanager create avd --name check --package "$image"
           "$ANDROID_HOME/emulator/emulator" -avd check -no-window -no-audio -no-snapshot \
             -gpu swiftshader -no-boot-anim -no-metrics > "$RUNNER_TEMP/emulator.log" 2>&1 &
           pid=$!
           trap 'kill "$pid" || true' EXIT
-          timeout 180 adb wait-for-device || { tail -50 "$RUNNER_TEMP/emulator.log"; exit 1; }
+          for i in {1..90}; do
+            kill -0 "$pid" || { tail -50 "$RUNNER_TEMP/emulator.log"; exit 1; }
+            if adb get-state 2>/dev/null | grep -q device; then break; fi
+            sleep 2
+          done
           for i in {1..90}; do
             if adb shell getprop sys.boot_completed | grep -q 1; then break; fi
             sleep 2
