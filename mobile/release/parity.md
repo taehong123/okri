@@ -1,5 +1,12 @@
 # Native parity ledger
 
+## 2026-12-14 · Store build settings
+
+- Native packaging only. Android 7 enables R8 with the optimized Android rules
+  and retains the release mapping. iOS 4 selects the Xcode 27 runner and checks
+  the iPhoneOS SDK before loading signing material. Neither build number is a
+  release receipt. Device checks must use the new signed artifacts.
+
 ## 2026-12-11 · 1.2.0 native candidate
 
 - Native notification inbox remains available without remote push credentials.
