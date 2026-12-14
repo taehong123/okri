@@ -115,6 +115,8 @@ jobs:
           node scripts/release-preflight.mjs --ios
           node node_modules/expo/bin/cli prebuild --platform ios --clean --no-install
           cd ios
+          grep -q 'EXExpoAppSceneDelegate' OKRI/Info.plist
+          grep -q 'ExpoReactNativeFactoryProvider' OKRI/AppDelegate.swift
           pod install
           xcodebuild -workspace OKRI.xcworkspace -scheme OKRI -configuration Release \
             -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/derived" \
