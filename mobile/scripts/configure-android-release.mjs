@@ -34,7 +34,16 @@ if (!source.includes(marker)) {
   const releaseSigningIndex = source.lastIndexOf(debugSigning);
   if (releaseSigningIndex < 0) throw new Error("Unexpected Android release build type");
   source = source.slice(0, releaseSigningIndex) + "signingConfig signingConfigs.release" + source.slice(releaseSigningIndex + debugSigning.length);
-  writeFileSync(buildFile, source, "utf8");
 }
 
-console.log("Android release signing is configured for environment-provided credentials.");
+// Expo regenerates this file on every clean prebuild. Keep debug builds intact.
+const optimized = 'proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"';
+source = source
+  .replace("minifyEnabled enableMinifyInReleaseBuilds", "minifyEnabled true")
+  .replace('proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"', optimized);
+const release = source.match(/release\s*\{[^{}]*signingConfig signingConfigs\.release[^{}]*\}/)?.[0];
+if (!release?.includes("minifyEnabled true") || !release.includes(optimized)) {
+  throw new Error("Cannot verify R8 optimization in the generated release build type");
+}
+writeFileSync(buildFile, source, "utf8");
+console.log("Android release signing and R8 optimization configured.");

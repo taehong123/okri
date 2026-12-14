@@ -31,8 +31,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 75
     env:
-      ANDROID_ARTIFACT: mobile/artifacts/okri-android-1.2.0-6.aab
-      OKRI_ANDROID_VERSION_CODE: "6"
+      ANDROID_ARTIFACT: mobile/artifacts/okri-android-1.2.0-7.aab
+      OKRI_ANDROID_VERSION_CODE: "7"
       OKRI_REMOTE_PUSH_ENABLED: ${{ inputs.remote_push }}
       OKRI_UPLOAD_KEY_ALIAS: ${{ secrets.OKRI_ANDROID_KEY_ALIAS }}
       OKRI_UPLOAD_KEY_PASSWORD: ${{ secrets.OKRI_ANDROID_KEY_PASSWORD }}
@@ -86,6 +86,7 @@ jobs:
           path: |
             ${{ env.ANDROID_ARTIFACT }}
             mobile/artifacts/okri-android-manifest.json
+            mobile/android/app/build/outputs/mapping/release/mapping.txt
           retention-days: 30
           if-no-files-found: error
       - name: Upload exact AAB to Play internal draft
@@ -103,11 +104,11 @@ jobs:
   ios:
     if: github.ref == 'refs/heads/main' && inputs.platform == 'ios'
     environment: mobile-production
-    runs-on: macos-latest
+    runs-on: xcode-27
     timeout-minutes: 90
     env:
-      IOS_ARTIFACT: mobile/artifacts/okri-ios-1.2.0-3.ipa
-      OKRI_IOS_BUILD_NUMBER: "3"
+      IOS_ARTIFACT: mobile/artifacts/okri-ios-1.2.0-4.ipa
+      OKRI_IOS_BUILD_NUMBER: "4"
       OKRI_REMOTE_PUSH_ENABLED: ${{ inputs.remote_push }}
       APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
@@ -124,6 +125,12 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             mobile/package-lock.json
+      - name: Check Apple upload SDK before signing
+        run: |
+          xcodebuild -version
+          SDK_VERSION=$(xcrun --sdk iphoneos --show-sdk-version)
+          echo "iPhoneOS SDK $SDK_VERSION"
+          test "${SDK_VERSION%%.*}" -ge 27
       - name: Materialize App Store Connect API key
         env:
           ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}

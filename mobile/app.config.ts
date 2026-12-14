@@ -1,7 +1,7 @@
 import type { ExpoConfig } from "expo/config";
 
-const androidVersionCode = Number.parseInt(process.env.OKRI_ANDROID_VERSION_CODE ?? "6", 10);
-const iosBuildNumber = process.env.OKRI_IOS_BUILD_NUMBER ?? "3";
+const androidVersionCode = Number.parseInt(process.env.OKRI_ANDROID_VERSION_CODE ?? "7", 10);
+const iosBuildNumber = process.env.OKRI_IOS_BUILD_NUMBER ?? "4";
 // Enable only for a binary whose native credentials and delivery server are configured.
 const remotePushEnabled = process.env.OKRI_REMOTE_PUSH_ENABLED === "true";
 if (!Number.isInteger(androidVersionCode) || androidVersionCode < 1 || !/^\d+$/.test(iosBuildNumber)) {
