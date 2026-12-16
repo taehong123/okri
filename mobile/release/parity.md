@@ -1,5 +1,14 @@
 # Native parity ledger
 
+## 2026-12-17 · Daily iterations
+
+- Web only. Daily → Iterations adds shared workspace boards with dated actions,
+  linked Tasks, daily KR or Project values, manual metrics and follow-up notes.
+  Viewers have read-only access. Editing a board leaves Task state, KR entries
+  and personal Daily drafts and submissions unchanged.
+- The native clients retain their existing Daily and metric screens. Iteration
+  boards are deferred on iOS and Android. The mobile v1 contract is unchanged.
+
 ## 2026-12-14 · Store build settings
 
 - The iOS 27 candidate uses Expo's UIKit scene delegate for window creation and

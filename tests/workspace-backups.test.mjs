@@ -26,7 +26,8 @@ const recurringMigration = await readFile(new URL("../drizzle/0080_project_metri
 const metricLedgerMigration = await readFile(new URL("../drizzle/0085_metric_ledger.sql", import.meta.url), "utf8");
 const performanceMigration = await readFile(new URL("../drizzle/0084_kr_performance.sql", import.meta.url), "utf8");
 const displayMigration = await readFile(new URL("../drizzle/0086_metric_display.sql", import.meta.url), "utf8");
-const performanceSchema = JSON.parse(await readFile(new URL("../drizzle/meta/0077_snapshot.json", import.meta.url), "utf8"));
+const iterationMigration = await readFile(new URL("../drizzle/0087_daily_iteration_boards.sql", import.meta.url), "utf8");
+const performanceSchema = JSON.parse(await readFile(new URL("../drizzle/meta/0078_snapshot.json", import.meta.url), "utf8"));
 const awaitTaskGoalMigration = await readFile(new URL("../drizzle/0076_project_task_goals.sql", import.meta.url), "utf8");
 
 function fixture() {
@@ -56,6 +57,7 @@ function fixture() {
   sqlite.exec(performanceMigration);
   sqlite.exec(metricLedgerMigration);
   sqlite.exec(displayMigration);
+  sqlite.exec(iterationMigration);
   const d1 = {
     prepare(sql) {
       return { sql, params: [], bind(...params) { return { ...this, params }; },
@@ -121,6 +123,11 @@ function fixture() {
     INSERT INTO items(id,owner_id,parent_id,kind,title) VALUES('scheduled-project','w','initiative','project','Scheduled automation');
     INSERT INTO project_metric_schedules(id,owner_id,project_id,kr_item_id,mode,amount,start_date,credit_dates_json,accrued_value,through_date,calendar_version,active,created_at,updated_at)
       VALUES('schedule','w','scheduled-project','kr','once',0,'2050-01-01','[]',0,'2026-11-18',1,0,'2026-11-18','2026-11-18');`);
+  const addBoard = sqlite.prepare(`INSERT INTO daily_iteration_boards(id,owner_id,title,rows_json,days_json,version,created_at,updated_at)
+    VALUES ('board',?,?,?, ?,1,'2026-12-12','2026-12-13')`);
+  const rows = JSON.stringify([{ kind: "key_result", id: crypto.randomUUID(), itemId: "kr" }]);
+  addBoard.run("w", "First week", rows, JSON.stringify({ "2026-12-13": { action: "Changed checkout" } }));
+  addBoard.run("other", "Other workspace", rows, "{}");
   return { sqlite, ctx, objects, bucket };
 }
 
@@ -147,6 +154,7 @@ test("backups predating personal work selection restore with empty work arrays w
   const f = fixture();
   await backups.createWorkspaceBackup(f.ctx, "w", "daily");
   const old = JSON.parse([...f.objects.values()][0]);
+  delete old.tables.daily_iteration_boards;
   for (const row of old.tables.clients) {
     delete row.source_type;
     delete row.source_name;
@@ -159,6 +167,7 @@ test("backups predating personal work selection restore with empty work arrays w
     delete row.numerator; delete row.denominator; delete row.snapshot_key;
   }
   const validated = backups.validateSnapshot(old, "w");
+  assert.deepEqual(validated.tables.daily_iteration_boards, []);
   assert.equal(validated.tables.daily_scrums[0].work_selection_json, "[]");
   assert.equal(validated.tables.daily_scrums[0].yesterday_work_selection_json, "[]");
   assert.equal(validated.tables.daily_submissions[0].work_snapshot_json, "[]");
@@ -175,6 +184,7 @@ test("restore replaces all business tables atomically, preserves live links, per
   const original = await backups.createWorkspaceBackup(f.ctx, "w", "daily");
   f.sqlite.exec(`UPDATE items SET title='Changed title' WHERE id='project';
     UPDATE project_documents SET plain_text='Changed body', version=8 WHERE id='doc';
+    UPDATE daily_iteration_boards SET days_json='{}', version=5 WHERE owner_id='w';
     INSERT INTO items (id,owner_id,kind,title) VALUES ('new-task','w','task','New task');
     UPDATE google_calendar_events SET google_event_id='latest-external-event' WHERE id='event';
     UPDATE slack_daily_publications SET slack_message_ts='latest-ts' WHERE id='publication';
@@ -185,6 +195,11 @@ test("restore replaces all business tables atomically, preserves live links, per
   assert.equal(f.sqlite.prepare("SELECT title FROM items WHERE id='project'").get().title, "Project");
   assert.equal(f.sqlite.prepare("SELECT plain_text,version FROM project_documents").get().plain_text, "Original body");
   assert.equal(f.sqlite.prepare("SELECT version FROM project_documents").get().version, 9);
+  const board = f.sqlite.prepare("SELECT * FROM daily_iteration_boards WHERE owner_id=? AND id='board'");
+  assert.equal(board.get("w").version, 6);
+  assert.equal(JSON.parse(board.get("w").days_json)["2026-12-13"].action, "Changed checkout");
+  assert.equal(board.get("other").version, 1);
+  assert.equal(board.get("other").title, "Other workspace");
   assert.equal(f.sqlite.prepare("SELECT id FROM items WHERE id='new-task'").get(), undefined);
   assert.equal(f.sqlite.prepare("SELECT title FROM items WHERE id='unrelated'").get().title, "Other workspace");
   assert.equal(f.sqlite.prepare("SELECT name FROM workspace_groups").get().name, "Current group");

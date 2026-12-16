@@ -1,0 +1,151 @@
+.iteration-tabs { flex-wrap: wrap; margin-bottom: var(--space-3); }
+.iteration, .iteration-form { min-width: 0; color: var(--text-primary); font-size: var(--type-ui); overflow-wrap: anywhere; }
+.iteration :is(button, select), .iteration-form button, .iteration-state button {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1);
+  border: 0; border-radius: var(--radius-control); padding: var(--space-1) var(--space-2);
+  background: transparent; color: var(--text-primary); cursor: pointer; font-size: var(--type-label);
+}
+.iteration-form button:not(:disabled):hover, .iteration button:not(:disabled):hover, .iteration select:hover, .iteration-state button:hover { background: var(--hover); }
+.iteration button:disabled, .iteration-form button:disabled { color: var(--text-secondary); cursor: not-allowed; text-decoration: none; }
+.iteration .primary-action, .iteration-form .primary-action { padding-inline: var(--space-3); background: var(--button-primary-bg); color: var(--button-primary-fg); }
+:is(.iteration,.iteration-form) button.primary-action:not(:disabled):hover { color: var(--button-primary-hover-fg); background: var(--button-primary-hover-bg); }
+:is(.iteration,.iteration-form) .primary-action:disabled { background: var(--bg-subtle); color: var(--text-secondary); }
+.iteration :is(button,select):focus-visible, .iteration-scroll:focus-visible, .iteration-form summary:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.iteration-start, .iteration-state { border-top: 1px solid var(--line); padding-block: var(--space-6); }
+.iteration-start h2, .iteration-form h2 { margin: 0; font-size: var(--type-section); font-weight: 600; }
+.iteration-start p, .iteration-state { color: var(--text-secondary); font-size: var(--type-ui); }
+.iteration-start p { margin: var(--space-2) 0 var(--space-4); }
+.iteration-actions, .iteration-period, .iteration-period > div, .iteration-period label,
+.iteration-form :is(header,footer,li,li > div:last-child,.iteration-kinds) {
+  display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1);
+}
+.iteration-actions { padding-block: var(--space-3); border-top: 1px solid var(--line); }
+.iteration-actions select {
+  max-width: min(32rem,100%); padding-left: 0; font-size: var(--type-section);
+  font-weight: 600; background: var(--surface); text-overflow: ellipsis;
+}
+.iteration-actions .primary-action { margin-inline-start: auto; }
+.iteration-period { gap: var(--space-3); margin-bottom: var(--space-3); font-variant-numeric: tabular-nums; }
+.iteration-period > div, .iteration-period label { max-width: 100%; }
+.iteration-period input {
+  width: 9.25rem; max-width: 100%; min-height: var(--field-height); padding-inline: var(--space-1);
+  background: var(--input-bg); color: var(--input-fg); font-size: var(--type-body); border: 0;
+}
+.iteration-period label { margin-inline-start: auto; color: var(--text-secondary); flex-wrap: nowrap; }
+.iteration-period label select { min-width: 0; }
+.iteration button[aria-pressed="true"], .iteration-form button[aria-pressed="true"] {
+  background: var(--selected-bg); color: var(--selected-fg); font-weight: 600;
+  box-shadow: inset 0 -2px var(--selected-fg);
+}
+
+.iteration-scroll {
+  --iteration-label: min(15rem, 30vw);
+  position: relative; max-width: 100%; overflow: auto; isolation: isolate; overscroll-behavior-inline: contain;
+  scroll-padding-inline-start: var(--iteration-label); border-bottom: 1px solid var(--line);
+}
+.iteration table {
+  table-layout: fixed; border-collapse: separate; border-spacing: 0;
+  width: 100%; min-width: calc(var(--iteration-label) + var(--days) * 7.75rem);
+  font-variant-numeric: tabular-nums; font-size: var(--type-ui); line-height: 1.4;
+}
+.iteration th, .iteration td {
+  padding: 0; border-top: 1px solid var(--line); border-inline-end: 1px solid var(--line);
+  vertical-align: middle; font-weight: 400; text-align: start; overflow-wrap: anywhere;
+}
+.iteration tr > :last-child { border-inline-end: 0; }
+.iteration tr > th:first-child {
+  width: var(--iteration-label); position: sticky; inset-inline-start: 0; z-index: 1;
+  background: var(--bg-page); padding: var(--space-3) var(--space-2); border-inline-end-color: var(--border-default);
+}
+.iteration th svg { flex: none; vertical-align: middle; }
+.iteration thead th, .iteration thead tr > th:first-child {
+  background: var(--bg-subtle); color: var(--text-secondary); font-size: var(--type-label);
+}
+.iteration .iter-base { background: var(--bg-subtle); box-shadow: inset 2px 0 var(--focus-ring); }
+.iteration thead .iter-now { box-shadow: inset 0 -2px var(--text-primary); }
+.iteration table button {
+  width: 100%; min-height: var(--row-height); border-radius: 0;
+  font-weight: inherit; padding: var(--space-2); overflow-wrap: anywhere; line-height: 1.45;
+}
+.iteration thead button { color: var(--text-secondary); font-size: var(--type-meta); flex-wrap: wrap; }
+.iteration thead button span { font-weight: 600; color: var(--text-primary); font-size: var(--type-ui); }
+.iteration td button { display: flex; flex-direction: column; align-items: flex-end; text-align: end; font-size: var(--type-ui); }
+.iteration .iter-actions-row button { color: var(--text-secondary); text-align: start; align-items: flex-start; white-space: pre-wrap; font-size: var(--type-label); }
+.iteration .iter-actions-row:first-child button { color: var(--text-primary); }
+.iteration .iter-actions-row button > svg { color: var(--text-secondary); align-self: center; }
+.iter-actions-row button span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; width: 100%; }
+.iter-actions-row button span svg { vertical-align: middle; color: var(--text-secondary); }
+.iteration tbody th > div { display: flex; gap: var(--space-2); align-items: flex-start; }
+.iteration tbody th > div > svg { margin-top: var(--space-1); color: var(--text-secondary); }
+.iteration tbody th small { display: block; margin-top: var(--space-1); }
+.iteration tbody th > div > div { flex: 1; min-width: 0; }
+.iter-context { display: flex; flex-wrap: wrap; gap: var(--space-1); align-items: center; justify-content: space-between; }
+.iter-context .iter-trend { width: min(4.25rem, 100%); height: 1.375rem; margin-top: var(--space-1); color: var(--text-secondary); }
+.iter-actions-row { word-break: keep-all; }
+html:is([data-theme="dark"], [data-theme="neon"], [data-theme="cyberpunk"]) .iteration-period input { color-scheme: dark; }
+.iteration .iter-primary { background: var(--bg-subtle); }
+.iteration .iter-primary th:first-child { background: var(--bg-subtle); font-weight: 600; }
+.iteration .iter-primary td button { font-size: var(--type-section); font-weight: 600; }
+.iteration small, .iteration-key, .iteration-form small, .iter-gap {
+  color: var(--text-secondary); font-size: var(--type-meta); font-weight: 400;
+}
+.iteration-key { margin: var(--space-3) 0; }
+.iteration .iter-better { color: var(--success-fg); }
+.iteration .iter-worse, .iteration [role="alert"], .iteration-form [role="alert"], .iteration-form .iteration-delete { color: var(--danger-fg); }
+.iteration-form {
+  display: flex; flex-direction: column; width: min(34rem,100%); max-width: 100%;
+  max-height: min(47rem,calc(100dvh - 3rem)); background: var(--bg-raised);
+  border: 1px solid var(--border-default); border-radius: var(--radius-overlay);
+}
+.iteration-form header, .iteration-form footer, .iteration-form [role="alert"] { padding: var(--space-3) var(--space-4); margin: 0; }
+.iteration-form header { justify-content: space-between; border-bottom: 1px solid var(--line); }
+.iteration-form footer { justify-content: flex-end; border-top: 1px solid var(--line); }
+.iteration-form .iteration-delete { margin-inline-end: auto; }
+.iteration-form .iteration-body, .iteration-form label, .iteration-form fieldset { display: grid; gap: var(--space-2); min-width: 0; }
+.iteration-form .iteration-body {
+  grid-template-columns: minmax(0,1fr); gap: var(--space-4); padding: var(--space-4);
+  overflow-y: auto; overscroll-behavior: contain;
+}
+.iteration-form label, .iteration-form legend, .iteration-form summary { font-size: var(--type-label); }
+.iteration-form label { grid-template-columns: minmax(0,1fr); }
+.iteration-form :is(input,select,textarea) {
+  display: block; width: 100%; max-width: 100%; min-width: 0; min-height: var(--field-height);
+  padding: var(--space-2); border: 1px solid var(--border-default); border-radius: var(--radius-control);
+  font-size: var(--type-body); background: var(--input-bg); color: var(--input-fg);
+}
+.iteration-form textarea { resize: vertical; }
+.iteration-form fieldset { border: 0; margin: 0; padding: 0; grid-template-columns: minmax(0,1fr); }
+.iteration-form legend { padding: 0 0 var(--space-2); font-weight: 600; }
+.iteration-form .iteration-pair { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(10rem,100%),1fr)); gap: var(--space-3); }
+.iteration-form .iteration-add { justify-self: start; border: 1px solid var(--border-default); }
+.iteration-form :is(ol,ul) { padding: 0; margin: 0; }
+.iteration-form li { justify-content: space-between; border-block-start: 1px solid var(--line); padding-block: var(--space-2); }
+.iteration-form li > div:first-child { display: grid; flex: 1 1 12rem; }
+.iteration-form li > div:last-child { gap: 0; margin-left: auto; }
+.iteration-form summary { cursor: pointer; align-content: center; color: var(--text-primary); }
+.iteration-task-list { max-height: 12rem; overflow-y: auto; }
+.iteration-form .iteration-task-list button { justify-content: flex-start; text-align: start; width: 100%; }
+.iteration-entries > div > :is(div,label) { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; padding-block: var(--space-2); border-top: 1px solid var(--line); }
+.iteration-entries > div > div span:last-child { font-variant-numeric: tabular-nums; }
+.iteration-entries > div > label input { width: 10rem; text-align: end; }
+@media (max-width: 980px) {
+  .iteration-scroll { --iteration-label: min(10rem,33vw); }
+  .iteration table { min-width: calc(var(--iteration-label) + var(--days) * clamp(6.25rem, (100% - var(--iteration-label)) / 2, 7.75rem)); }
+  .iteration-period label { margin-inline-start: 0; }
+  .iteration-period { column-gap: var(--space-2); row-gap: var(--space-1); }
+  .iteration-actions .iter-create span { display: none; }
+  .iteration-actions select { flex: 1 1 6rem; max-width: min(24rem,100%); }
+  .iteration tr > th:first-child { padding-inline: var(--space-1); }
+  .iteration tbody th > div { flex-wrap: wrap; gap: var(--space-1); }
+  .iteration tbody th > div > div { flex-basis: min(4rem,100%); }
+  .iteration td button { padding-inline: var(--space-1); }
+}
+@media (max-width: 22rem) {
+  .iteration-actions select { flex-basis: 10rem; }
+  .iteration-actions .iter-create span { display: inline; }
+  .iteration table { min-width: calc(var(--iteration-label) + var(--days) * max(5.5rem, (100% - var(--iteration-label)) / 2)); }
+}
+@media (max-height: 36rem), (max-width: 36rem) {
+  .iteration-form { overflow: auto; max-height: calc(100dvh - 3rem); }
+  .iteration-form .iteration-body { overflow-y: visible; }
+}

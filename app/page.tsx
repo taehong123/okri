@@ -1,5 +1,6 @@
 "use client";
 import DailyReportSettings from "./daily-report-settings";
+import { DailyWorkspace } from "./daily-iteration";
 /* eslint-disable @next/next/no-img-element */
 import MetricComparisons from "./metric-comparisons";
 import ProjectOperationsSettings from "./project-operations-settings";
@@ -1343,6 +1344,7 @@ function WorkspaceApp() {
 
   function writeNavigation(view: View, projectId: string | null, taskId: string | null, mode: "push" | "replace" = "push", ticketId: string | null = null) {
     const url = new URL(window.location.href);
+    if (view !== "scrum") url.searchParams.delete("iteration");
     if (view === "home") url.searchParams.delete("view");
     else url.searchParams.set("view", view);
     if (projectId) url.searchParams.set("project", projectId); else url.searchParams.delete("project");
@@ -2660,7 +2662,9 @@ function WorkspaceApp() {
               </section>
             </section>
           )}
-          {activeView === "scrum" && <DailyScrumView workspaceId={currentWorkspace?.id ?? ""} onOpenProject={openProjectPage} onNavigate={navigateView} onOpenTask={openTaskDetail} onNotice={showNotice} />}
+          {activeView === "scrum" && <DailyWorkspace key={currentWorkspace?.id} workspaceId={currentWorkspace?.id ?? ""} items={activeItems} today={localDate()} readOnly={!currentWorkspace || !canWriteWorkspace} onNotice={showNotice}>
+            <DailyScrumView workspaceId={currentWorkspace?.id ?? ""} onOpenProject={openProjectPage} onNavigate={navigateView} onOpenTask={openTaskDetail} onNotice={showNotice} />
+          </DailyWorkspace>}
           {activeView === "integrations" && <AppIntegrationsView google={googleStatus} slack={slackStatus} loading={integrationStatusRefreshing || !integrationStatusesLoaded} loadError={integrationStatusError} onGoogleChange={setGoogleStatus} onRefresh={refreshIntegrationStatuses} onNotice={showNotice} />}
           {activeView === "billing" && <BillingView onNotice={showNotice} />}
           {activeView === "recommendations" && <RecommendationsView workspaceId={currentWorkspace?.id ?? ""} items={activeItems} onOpenTask={openTaskDetail} onOpenProject={openProjectPage} onNavigate={navigateView} />}
