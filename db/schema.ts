@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, index, integer, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { check, index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 export const workspaces = sqliteTable(
   "workspaces",
@@ -2107,4 +2107,21 @@ export const krMetricDisplaySettings = sqliteTable("kr_metric_display_settings",
   check("kr_metric_display_revision", sql`${t.revision} > 0`),
   check("kr_metric_display_mode", sql`(${t.mode} in ('default','exact') and ${t.increment} is null) or
     (${t.mode} = 'increment' and ${t.increment} is not null and ${t.increment} between 0.000001 and 1000000000000)`),
+]);
+
+export const dailyIterationBoards = sqliteTable("daily_iteration_boards", {
+  id: text("id").notNull(),
+  ownerId: text("owner_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  rowsJson: text("rows_json").notNull(),
+  daysJson: text("days_json").notNull(),
+  version: integer("version").notNull(),
+  createdAt: text("created_at").notNull(),
+  updatedAt: text("updated_at").notNull(),
+}, t => [
+  primaryKey({ columns: [t.ownerId, t.id] }),
+  check("iteration_title", sql`length(trim(${t.title})) between 1 and 100`),
+  check("iteration_rows", sql`json_valid(${t.rowsJson}) and json_array_length(${t.rowsJson}) between 1 and 20`),
+  check("iteration_days", sql`json_valid(${t.daysJson}) and json_type(${t.daysJson}) = 'object'`),
+  check("iteration_version", sql`${t.version} > 0`),
 ]);

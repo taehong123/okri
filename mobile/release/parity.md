@@ -1,5 +1,22 @@
 # Native parity ledger
 
+## 2026-12-17 · Daily iterations
+
+- Web only. Daily → Link metric previews seven days of KR or Project data or
+  accepts a manual metric name with an optional value for today. Daily shows
+  the latest primary metric reading in that window and the change from the
+  preceding day when available. Selecting the metric name expands its timeline
+  of actions, Tasks, values and notes in place.
+  Manage metrics changes the board name, linked metrics and row order.
+- The timeline displays dated web and Slack Daily Task completions for linked
+  KRs and Projects only. It skips undated completions and avoids duplicating a
+  Task manually linked on the same day. Those events leave KR values unchanged.
+- Metrics are optional for Daily submission. Viewers have read-only access.
+  Saving a metric leaves Tasks, KR entries and personal Daily reports unchanged
+  and sends nothing to Slack.
+- The native clients retain their existing Daily and metric screens. Iteration
+  boards are deferred on iOS and Android. The mobile v1 contract is unchanged.
+
 ## 2026-12-14 · Store build settings
 
 - The iOS 27 candidate uses Expo's UIKit scene delegate for window creation and
