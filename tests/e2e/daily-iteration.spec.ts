@@ -27,7 +27,7 @@ function savedBoard(): IterationBoard {
 async function mockIterations(page: Page, board?: IterationBoard, viewer = false) {
   await installApiMocks(page, { teamWorkspace: true, workspaceRole: viewer ? "viewer" : "owner" });
   await page.clock.setFixedTime(new Date(today + "T03:00:00Z"));
-  const state = { board, writes: [] as string[], reportOrTaskWrites: [] as string[] };
+  const state = { board, reads: [] as string[], completed: [] as { date: string; taskId: string }[], writes: [] as string[], reportOrTaskWrites: [] as string[] };
   page.on("request", request => {
     const path = new URL(request.url()).pathname;
     if (/^\/api\/(daily-scrum|items|tasks)(\/|$)/.test(path) && request.method() !== "GET") state.reportOrTaskWrites.push(path);
@@ -37,6 +37,7 @@ async function mockIterations(page: Page, board?: IterationBoard, viewer = false
     const { pathname, searchParams } = new URL(req.url());
     expect(searchParams.get("workspaceId")).toBe("workspace-1");
     if (pathname === endpoint + "/metrics") {
+      state.reads.push("metrics");
       expect(req.method()).toBe("GET");
       expect(searchParams.getAll("itemId")).toEqual(["kr-1"]);
       const start = searchParams.get("start"), end = searchParams.get("end");
@@ -50,7 +51,23 @@ async function mockIterations(page: Page, board?: IterationBoard, viewer = false
       }] });
     }
     expect(pathname).toBe(endpoint);
-    if (req.method() === "GET") return json(route, { boards: state.board ? [state.board] : [] });
+    if (req.method() === "GET") {
+      if (searchParams.has("summaryEnd")) {
+        state.reads.push("summary");
+        expect(searchParams.get("summaryEnd")).toBe(today);
+        if (!state.board) return json(route, {summary:null});
+        const { id, title, rows:[row], days } = state.board;
+        const values = Object.fromEntries(Object.entries(days).flatMap(([day,entry]) => entry.values?.[row.id] === undefined ? [] : [[day,entry.values[row.id]]]));
+        return json(route, {summary:{id,title,row,values}});
+      }
+      if (searchParams.has("start")) {
+        state.reads.push("actions");
+        expect(searchParams.getAll("itemId")).toEqual(["kr-1"]);
+        return json(route, {completed:state.completed});
+      }
+      state.reads.push("boards");
+      return json(route, { boards: state.board ? [state.board] : [] });
+    }
     state.writes.push(req.method());
     if (viewer) return json(route, { code: "write_access_required" }, 403);
     const body = req.postDataJSON();
@@ -71,12 +88,18 @@ async function mockIterations(page: Page, board?: IterationBoard, viewer = false
 test("create a board, compare dated KR data and persist a zero, action, task and note independently of the daily report", async ({ page }) => {
   const state = await mockIterations(page);
   await page.goto("/?view=scrum");
-  await page.getByRole("button", { name: "이터레이션", exact: true }).click();
-  await page.getByRole("button", { name: "보드 만들기" }).click();
+  await page.getByRole("button", { name: "지표 연결", exact: true }).click();
+  expect(state.reads).toEqual(["summary"]);
   const editor = page.getByRole("dialog");
-  await editor.getByLabel("보드 이름").fill(boardName);
+  await expect(editor.getByLabel("보드 이름")).toHaveCount(0);
   await editor.getByLabel("연결할 지표").selectOption("kr-1");
-  await editor.getByRole("button", { name: "지표 추가" }).click();
+  await expect(editor.getByRole("status")).toContainText("12 명");
+  await expect(editor.getByRole("status")).toContainText("추정");
+  expect(state.writes).toHaveLength(0);
+  await editor.getByRole("button", { name: "저장", exact: true }).click();
+  await expect(page.getByRole("table", { name: "활성 사용자 20% 증가" })).toBeVisible();
+  await page.getByRole("button", { name: "지표 관리" }).click();
+  await editor.getByLabel("보드 이름").fill(boardName);
   await editor.getByRole("button", { name: "직접 입력" }).click();
   await editor.getByLabel("지표 이름").fill("이탈");
   await editor.getByLabel("단위", { exact: true }).fill("건");
@@ -114,7 +137,60 @@ test("create a board, compare dated KR data and persist a zero, action, task and
   await expect(table.getByRole("button", { name: /이탈 · 2026-12-15/ })).toContainText("0 건");
   await expect(table).toContainText("내일 전환율 확인");
   await expect(cell).toContainText("+12 명");
-  expect(state.writes).toEqual(["PUT", "PUT"]);
+  expect(state.writes).toEqual(["PUT", "PUT", "PUT"]);
+  expect(state.reportOrTaskWrites).toEqual([]);
+});
+
+test("a first manual measurement needs no API, no separate board name and keeps zero on reload", async ({ page }, info) => {
+  const state = await mockIterations(page);
+  await page.goto("/?view=scrum");
+  const draft = page.getByPlaceholder("오늘의 초점과 메모");
+  await draft.fill("공유 전 개인 초안");
+  await page.getByRole("button", { name: "지표 연결", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "지표 연결" });
+  await dialog.getByRole("button", { name: "직접 입력" }).click();
+  await dialog.getByLabel("지표 이름").fill("첫 결제");
+  await dialog.getByLabel("단위", {exact:true}).fill("건");
+  await dialog.getByLabel("오늘 값").fill("0");
+  if (process.env.ITERATION_CAPTURE && info.project.name === "desktop-chromium") {
+    await page.screenshot({path:process.env.ITERATION_CAPTURE+"/first-manual.png"});
+  }
+  await dialog.getByRole("button",{name:"저장",exact:true}).click();
+  await expect(page.getByRole("table",{name:"첫 결제"})).toContainText("0 건");
+  await expect(draft).toHaveValue("공유 전 개인 초안");
+  expect(JSON.stringify(state.board)).not.toContain("공유 전 개인 초안");
+  await page.getByRole("button", { name:"지표 접기" }).click();
+  await page.reload();
+  const summary = page.getByRole("button",{name:/지표 펼치기/});
+  await expect(summary).toContainText("0 건");
+  await expect(summary).not.toContainText("전일 대비");
+  expect(state.reads).not.toContain("metrics");
+  expect(state.reads).not.toContain("actions");
+  expect(state.writes).toEqual(["PUT"]);
+  expect(state.reportOrTaskWrites).toEqual([]);
+});
+
+test("task completions show automatically without copying into team notes or double-rendering prior links", async ({page}) => {
+  const state = await mockIterations(page, savedBoard());
+  state.completed = [{date:today,taskId:"task-1"},{date:"2026-12-14",taskId:"task-1"}];
+  await page.goto("/?view=scrum");
+  const summary = page.getByRole("button",{name:/지표 펼치기/});
+  await expect(summary).toContainText("추정");
+  expect(state.reads).toEqual(["summary","metrics"]);
+  await summary.click();
+  const previous = page.getByRole("button",{name:"2026-12-14 · 액션",exact:true});
+  await expect(previous).toContainText("데일리 완료");
+  await expect(previous).toContainText("테스트 사용자");
+  const todayCell = page.getByRole("button",{name:today + " · 액션",exact:true});
+  await expect(todayCell.getByText(/오버레이 동작 점검/)).toHaveCount(1);
+  await previous.click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("list",{name:"데일리 완료"})).toContainText("오버레이 동작 점검");
+  await dialog.getByLabel("관찰과 다음 액션").fill("결과 확인");
+  await dialog.getByRole("button",{name:"저장",exact:true}).click();
+  await expect(dialog).toHaveCount(0);
+  expect(state.board!.days["2026-12-14"].taskIds).toEqual([]);
+  expect(state.board!.days[today].taskIds).toEqual(["task-1"]);
   expect(state.reportOrTaskWrites).toEqual([]);
 });
 
@@ -139,7 +215,7 @@ test("reorder and rename the shared board without detaching values, then explici
   await expect(confirm).toBeVisible();
   expect(state.writes).toEqual(["PUT"]);
   await confirm.getByRole("button", { name: "보드 삭제" }).click();
-  await expect(page.getByRole("heading", { name: /어떤 액션 뒤에/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "지표 연결" })).toBeVisible();
   expect(state.writes).toEqual(["PUT", "DELETE"]);
   expect(state.board).toBeUndefined();
 });
@@ -160,7 +236,7 @@ test("a stale editor keeps the draft until the user chooses to reload the latest
   expect(state.writes).toEqual(["PUT"]);
 });
 
-test("switch between report drafts and action history, move through weeks and months", async ({ page }, info) => {
+test("keep the report draft visible alongside the metric and move through weeks and months", async ({ page }, info) => {
   const board = savedBoard();
   const signup = "40000000-0000-4000-8000-000000000008";
   board.title = "신규 고객 온보딩";
@@ -185,7 +261,18 @@ test("switch between report drafts and action history, move through weeks and mo
   await page.goto("/?view=scrum");
   const draft = page.getByPlaceholder("오늘의 초점과 메모");
   await draft.fill("개인 메모");
-  await page.getByRole("button",{name:"이터레이션",exact:true}).click();
+  const summary = page.getByRole("button",{name:/지표 펼치기/});
+  await expect(summary).toContainText("173 명");
+  await expect(summary).toContainText("+17 명");
+  expect(state.reads).toEqual(["summary"]);
+  if (process.env.ITERATION_CAPTURE && info.project.name === "desktop-chromium") {
+    await page.evaluate(()=>document.fonts.ready);
+    await page.screenshot({path:process.env.ITERATION_CAPTURE+"/daily-check.png"});
+  }
+  await summary.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name:"지표 접기" })).toBeFocused();
+  await expect(draft).toBeVisible();
   const grid = page.getByRole("table",{name:board.title});
   await expect(grid).toContainText("+17 명");
   await expect(grid).toContainText("−5 %p");
@@ -203,7 +290,10 @@ test("switch between report drafts and action history, move through weeks and mo
   await expect(grid).not.toContainText("가입 절차 간소화");
   await page.getByRole("button",{name:"다음 기간",exact:true}).click();
   await expect(grid).toContainText("가입 절차 간소화");
-  await page.getByRole("button",{name:"데일리 보고",exact:true}).click();
+  await page.getByRole("button",{name:"지표 접기",exact:true}).click();
+  await expect(summary).toContainText("173 명");
+  await expect(summary).toBeFocused();
+  await expect(grid).toHaveCount(0);
   await expect(draft).toHaveValue("개인 메모");
   expect(state.writes).toEqual([]);
   expect(state.reportOrTaskWrites).toEqual([]);
@@ -214,7 +304,7 @@ test("viewers can inspect a day but cannot change metrics, actions or task links
   await page.goto("/?view=scrum&iteration=1");
   const table = page.getByRole("table", { name: boardName });
   await expect(table).toContainText(action);
-  await expect(page.getByRole("button", { name: /보드 만들기|지표 관리|오늘 기록/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /지표 연결|지표 관리|오늘 기록/ })).toHaveCount(0);
   await table.getByRole("button", { name: today + " · 기록 보기" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByLabel("액션", { exact: true })).not.toBeEditable();

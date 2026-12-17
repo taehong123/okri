@@ -60,6 +60,79 @@ export async function listIterationBoards(db: D1Database, owner: string) {
   return results.map(decode);
 }
 
+export type IterationSummary = Pick<IterationBoard, "id" | "title"> & {
+  row: IterationRow;
+  values: Record<string, number>;
+};
+
+const dayKey = z.iso.date();
+
+// Closed Daily view: project only the primary metric. Neither free text nor
+// task associations need to leave the database for this preview.
+export async function iterationSummary(db: D1Database, owner: string, end: string, id: string | null): Promise<IterationSummary | null> {
+  if (!dayKey.safeParse(end).success || (id !== null && !z.uuid().safeParse(id).success)) {
+    throw new IterationError("iteration_invalid");
+  }
+  const { results } = await db.prepare(`WITH selected AS (
+      SELECT id, title, json_extract(rows_json, '$[0]') AS metric, days_json
+      FROM daily_iteration_boards WHERE owner_id=?
+      ORDER BY CASE WHEN id=? THEN 0 ELSE 1 END, created_at, id LIMIT 1
+    )
+    SELECT selected.id, title, metric, d.key AS date,
+      json_extract(d.value, '$.values."' || json_extract(metric, '$.id') || '"') AS value
+    FROM selected
+    LEFT JOIN json_each(CASE WHEN json_extract(metric, '$.kind')='manual' THEN days_json ELSE '{}' END) d
+      ON d.key BETWEEN date(?, '-7 days') AND ?`)
+    .bind(owner, id, end, end).all<{ id: string; title: string; metric: string; date: string | null; value: number | null }>();
+  const first = results[0];
+  if (!first) return null;
+  const values: Record<string, number> = {};
+  for (const point of results) {
+    if (point.date && typeof point.value === "number") values[point.date] = point.value;
+  }
+  return { id: first.id, title: first.title, row: JSON.parse(first.metric), values };
+}
+
+const rangeSchema = z.object({
+  start: dayKey, end: dayKey, itemIds: z.array(itemId).min(1).max(20),
+}).refine(({ start, end }) => start <= end && Date.parse(end) - Date.parse(start) < 30 * 86_400_000);
+
+export type IterationCompletion = { date: string; taskId: string };
+
+// Daily submissions and Slack Daily cards record an explicit business date
+// at the time the Task changes to done. Never infer it from an edit time,
+// due date, carry-over selection, draft, or the viewer's time zone.
+export async function iterationCompletions(db: D1Database, owner: string, input: unknown) {
+  const parsed = rangeSchema.safeParse(input);
+  if (!parsed.success) throw new IterationError("iteration_invalid");
+  const { start, end, itemIds } = parsed.data;
+  const { results } = await db.prepare(`WITH requested AS (SELECT value FROM json_each(?))
+    SELECT DISTINCT json_extract(a.payload, '$.effectiveDate') AS date, t.id AS taskId
+    FROM items t
+    JOIN items p ON p.owner_id=t.owner_id AND p.id=t.parent_id AND p.kind='project'
+      AND p.archived_at IS NULL AND p.status<>'archived'
+    LEFT JOIN items i ON i.owner_id=p.owner_id AND i.id=p.parent_id AND i.kind='initiative'
+      AND i.archived_at IS NULL AND i.status<>'archived'
+    LEFT JOIN items k ON k.owner_id=i.owner_id AND k.id=i.parent_id AND k.kind='key_result'
+      AND k.archived_at IS NULL AND k.status<>'archived'
+    -- Resolve linked tasks before probing idx_activity_item. Starting with
+    -- the log would unpack unrelated historical activity for the workspace.
+    CROSS JOIN activity_log a ON a.owner_id=t.owner_id AND a.item_id=t.id
+    WHERE t.owner_id=? AND t.kind='task' AND t.archived_at IS NULL AND t.status<>'archived'
+      AND (p.id IN requested OR k.id IN requested)
+      AND a.action='updated' AND a.source IN ('daily','slack') AND json_valid(a.payload)
+      AND json_extract(a.payload, '$.status')='done'
+      AND json_extract(a.payload, '$.effectiveDate') BETWEEN ? AND ?
+      AND ((a.source='slack' AND json_extract(a.payload, '$.origin')='slack_daily_publication')
+        OR (a.source='daily' AND json_extract(a.payload, '$.origin')='daily_completed_selection'
+          AND NOT EXISTS (SELECT 1 FROM daily_submissions s WHERE s.owner_id=a.owner_id
+            AND s.scrum_date=json_extract(a.payload, '$.effectiveDate') AND s.submitted_at=a.created_at
+            AND s.request_id IS json_extract(a.payload, '$.requestId')
+            AND (s.work_status='skip' OR s.skip_reason IS NOT NULL))))
+    ORDER BY date, taskId`).bind(JSON.stringify(itemIds), owner, start, end).all<IterationCompletion>();
+  return results.filter(entry => dayKey.safeParse(entry.date).success);
+}
+
 function existingBoard(db: D1Database, owner: string, id: string) {
   return db.prepare(`SELECT ${columns} FROM daily_iteration_boards WHERE owner_id = ? AND id = ?`)
     .bind(owner, id).first<Stored>();

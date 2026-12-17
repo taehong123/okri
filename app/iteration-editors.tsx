@@ -1,13 +1,14 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, Plus, Trash2, X } from "lucide-react";
 import { displayDate, getClientLocale, t } from "@/lib/client-language";
 import type { IterationBoard, IterationRow } from "@/lib/daily-iteration";
-import type { DailyIterationMetrics } from "@/lib/daily-iteration-metrics";
+import type { DailyIterationMetricRow, DailyIterationMetrics } from "@/lib/daily-iteration-metrics";
 import { formatMetricValue } from "@/lib/kr-metric-display-format";
-import { dayMetric, pruneRemovedValues, type IterationItem } from "@/lib/iteration-table";
+import { dayMetric, dayRange, pruneRemovedValues, type IterationItem } from "@/lib/iteration-table";
 import { OverlayDialog, useAppConfirm } from "./overlay-dialog";
+import "./iteration-editor.css";
 
 type Items = Map<string, IterationItem>;
 export type EditorProps = {
@@ -47,30 +48,76 @@ function contextLabel(item: IterationItem, byId: Items) {
   return parent ? item.title + " · " + parent.title : item.title;
 }
 
-export function BoardEditor({ board, ...props }: EditorProps & { board?: IterationBoard }) {
+function MetricPreview({ itemId, today, workspaceId }: { itemId: string; today: string; workspaceId: string }) {
+  const [metric, setMetric] = useState<DailyIterationMetricRow | null>();
+  const [attempt, setAttempt] = useState(0);
+  const days = dayRange(today, 7);
+  const query = new URLSearchParams({ workspaceId, start: days[0], end: today, itemId }).toString();
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetch("/api/daily/iteration/metrics?" + query, { signal: controller.signal, cache: "no-store" })
+      .then(async response => {
+        if (!response.ok) throw new Error();
+        const data: DailyIterationMetrics = await response.json();
+        const row = data.rows.find(candidate => candidate.itemId === itemId);
+        if (!row?.points) throw new Error();
+        if (!controller.signal.aborted) setMetric(row);
+      }).catch(() => { if (!controller.signal.aborted) setMetric(null); });
+    return () => controller.abort();
+  }, [attempt, itemId, query]);
+
+  // The API also includes a day for comparisons. Only preview the seven visible days.
+  const day = metric && days.findLast(date => Number.isFinite(metric.points[date]?.value));
+  return <div className="iteration-link-preview" role="status">
+    {metric === undefined ? <small>{t("불러오는 중")}</small>
+      : !metric ? <>
+        <small>{t("측정값을 미리 볼 수 없습니다.")}</small>
+        <button type="button" onClick={() => { setMetric(undefined); setAttempt(n => n + 1); }}>{t("다시 시도")}</button>
+      </> : !day ? <small>{metric.source === "none" ? t("측정 데이터 없음") : t("최근 7일 동안 측정한 값이 없습니다.")}</small>
+        : <>
+          <small>{t("최근 측정값")} · <time dateTime={day}>{displayDate(day, { month: "short", day: "numeric" })}</time></small>
+          <span>{formatMetricValue(metric.points[day].value, metric.unit, metric.display, getClientLocale())}
+            {metric.points[day].isEstimate && <small> {t("추정")}</small>}
+          </span>
+        </>}
+  </div>;
+}
+
+export function BoardEditor({ board, today, workspaceId, ...props }: EditorProps & {
+  board?: IterationBoard; today: string; workspaceId: string;
+}) {
   const { byId, busy, write } = props;
   const confirm = useAppConfirm();
   const [draft, setDraft] = useState<IterationBoard>(() => board ?? { id: crypto.randomUUID(), title: "", version: 0, rows: [], days: {} });
-  const [kind, setKind] = useState<IterationRow["kind"]>("key_result");
+  const [kind, setKind] = useState<IterationRow["kind"]>(() => {
+    const items = Array.from(byId.values());
+    if (board || items.some(item => item.kind === "key_result")) return "key_result";
+    return items.some(item => item.kind === "project") ? "project" : "manual";
+  });
   const [search, setSearch] = useState("");
   const [rowId, setRowId] = useState(() => crypto.randomUUID());
   const [itemId, setItemId] = useState("");
   const [name, setName] = useState("");
   const [unit, setUnit] = useState("");
+  const [todayValue, setTodayValue] = useState("");
   const [direction, setDirection] = useState<"increase" | "decrease">("increase");
   const rows = draft.rows;
   const primary = rows[0];
   const available = Array.from(byId.values()).filter(i => i.kind === kind && !rows.some(r => r.kind !== "manual" && r.itemId === i.id));
   const matches = available.filter(item => !search.trim() || contextLabel(item,byId).toLowerCase().includes(search.trim().toLowerCase()));
-  const canAdd = rows.length < 20 && (kind === "manual" ? Boolean(name.trim()) : !!itemId && available.some(item => item.id === itemId));
-  const composing = kind === "manual" ? !!name || !!unit : !!itemId;
+  const initialValue = !board && kind === "manual" && todayValue.trim() ? Number(todayValue) : undefined;
+  const canAdd = rows.length < 20 && (kind === "manual"
+    ? Boolean(name.trim()) && (initialValue === undefined || Number.isFinite(initialValue))
+    : !!itemId && available.some(item => item.id === itemId));
+  const composing = kind === "manual" ? !!name || !!unit || !!todayValue : !!itemId;
   const dirty = rows !== (board?.rows ?? rows) || Boolean(!board && rows.length) || draft.title !== (board?.title ?? "") || composing;
 
   function append(): IterationBoard {
     if (!canAdd) return draft;
     const id = rowId;
     const row: IterationRow = kind === "manual" ? {id,kind,name:name.trim(),unit:unit.trim(),direction} : { id,kind,itemId };
-    return { ...draft, rows: [...rows,row] };
+    const days = initialValue === undefined ? draft.days : { [today]: { values: { [id]: initialValue } } };
+    return { ...draft, rows: [...rows,row], days };
   }
   function add() {
     setDraft(append());
@@ -94,9 +141,9 @@ export function BoardEditor({ board, ...props }: EditorProps & { board?: Iterati
   async function remove() {
     if (board && await confirm({ title:t("보드를 삭제할까요?"), message:t("이 보드의 액션과 직접 입력한 수치가 삭제됩니다. 연결한 KR과 프로젝트는 유지됩니다."), danger:true, confirmLabel:t("보드 삭제") })) await write(board, true);
   }
-  return <Editor {...props} title={board ? t("지표 관리") : t("보드 만들기")} dirty={dirty} disabled={!dirty || (!rows.length || composing) && !canAdd} submit={() => void save()}
+  return <Editor {...props} title={board ? t("지표 관리") : t("지표 연결")} dirty={dirty} disabled={!dirty || (!rows.length || composing) && !canAdd} submit={() => void save()}
     extra={board && <button type="button" className="iteration-delete" onClick={() => void remove()} disabled={busy || !!props.reload}><Trash2 size={15}/>{t("보드 삭제")}</button>}>
-    <label>{t("보드 이름")}<input data-first value={draft.title} onChange={e => setDraft({...draft,title:e.target.value})} maxLength={100} placeholder={primary ? rowName(primary,byId) : t("비워 두면 핵심 지표 이름 사용")}/></label>
+    {board && <label>{t("보드 이름")}<input data-first value={draft.title} onChange={e => setDraft({...draft,title:e.target.value})} maxLength={100} placeholder={primary ? rowName(primary,byId) : t("비워 두면 핵심 지표 이름 사용")}/></label>}
     {rows.length > 0 && <ol>{rows.map((row,i) => {
       const label = rowName(row,byId);
       return <li key={row.id}>
@@ -111,34 +158,39 @@ export function BoardEditor({ board, ...props }: EditorProps & { board?: Iterati
       </li>;
     })}</ol>}
     {rows.length < 20 && <fieldset>
-      <legend>{primary ? t("하위 지표 추가") : t("핵심 지표 선택")}</legend>
+      <legend className={board ? undefined : "sr-only"}>{primary ? t("하위 지표 추가") : t("핵심 지표 선택")}</legend>
       <div className="iteration-kinds">
         {(["key_result","project","manual"] as const).map(k => <button type="button" key={k} aria-pressed={kind === k}
           onClick={() => { if (kind !== k) { setKind(k); setItemId(""); setSearch(""); } }}>{k === "key_result" ? t("KR 연결") : k === "project" ? t("프로젝트 연결") : t("직접 입력")}</button>)}
       </div>
       {kind === "manual" ? <>
-        <label>{t("지표 이름")}<input value={name} maxLength={100} onChange={e => setName(e.target.value)}/></label>
+        <label>{t("지표 이름")}<input data-first={board ? undefined : true} value={name} maxLength={100} onChange={e => setName(e.target.value)}/></label>
         <div className="iteration-pair">
           <label>{t("단위")}<input value={unit} maxLength={24} placeholder={t("예: 건, %, 시간")} onChange={e => setUnit(e.target.value)}/></label>
           <label>{t("목표 방향")}<select value={direction} onChange={e => setDirection(e.target.value === "increase" ? "increase" : "decrease")}>
             <option value="increase">{t("높을수록 좋음")}</option><option value="decrease">{t("낮을수록 좋음")}</option>
           </select></label>
         </div>
+        {!board && <label>{t("오늘 값")}<input type="number" step="any" value={todayValue} onChange={e => setTodayValue(e.target.value)} placeholder={t("선택 사항")}/></label>}
       </> : <>
-        {(available.length > 10 || search) && <input type="search" placeholder={t("검색")} aria-label={t("검색")} value={search} onChange={e => { setSearch(e.target.value); setItemId(""); }}/>}
-        <select aria-label={t("연결할 지표")} value={itemId} onChange={e => setItemId(e.target.value)}>
+        {(!board || available.length > 10 || search) && <input data-first={board ? undefined : true} type="search" placeholder={t("검색")} aria-label={t("검색")} value={search} onChange={e => { setSearch(e.target.value); setItemId(""); }}/>}
+        <select aria-label={t("연결할 지표")} disabled={!matches.length} value={itemId} onChange={e => setItemId(e.target.value)}>
           <option value="">{matches.length ? t("연결할 지표 선택") : search ? t("검색 결과가 없습니다.") : t("연결 가능한 항목이 없습니다.")}</option>
           {matches.map(item => <option key={item.id} value={item.id}>{contextLabel(item,byId)}</option>)}
         </select>
-        <small>{t("날짜별 측정값을 가져옵니다. 기록이 없는 날은 — 로 표시합니다.")}</small>
+        {!board && canAdd
+          ? <MetricPreview key={JSON.stringify([workspaceId, today, itemId])} workspaceId={workspaceId} today={today} itemId={itemId}/>
+          : !!matches.length && <small>{t("날짜별 측정값을 가져옵니다. 기록이 없는 날은 — 로 표시합니다.")}</small>}
       </>}
-      <button className="iteration-add" type="button" disabled={!canAdd} onClick={add}><Plus size={15}/>{t("지표 추가")}</button>
+      {board && <button className="iteration-add" type="button" disabled={!canAdd} onClick={add}><Plus size={15}/>{t("지표 추가")}</button>}
     </fieldset>}
+    {!board && <small>{t("이 기록은 워크스페이스 멤버에게 공개됩니다.")}</small>}
   </Editor>;
 }
 
-export function DayEditor({ board, date, linked, pending, compare, ...props }: EditorProps & {
+export function DayEditor({ board, date, linked, pending, compare, completedTasks = [], ...props }: EditorProps & {
   board: IterationBoard; date: string; linked?: DailyIterationMetrics; pending: boolean; compare?: () => void;
+  completedTasks?: { id: string; title: string; assignees: string }[];
 }) {
   const { byId, readOnly, write } = props;
   const original = board.days[date];
@@ -148,7 +200,10 @@ export function DayEditor({ board, date, linked, pending, compare, ...props }: E
   const [query, setQuery] = useState("");
   const [inputs, setInputs] = useState(() => Object.fromEntries(Object.entries(original?.values ?? {}).map(([id,n]) => [id,String(n)])));
   const [dirty, setDirty] = useState(false);
-  const candidates = Array.from(byId.values()).filter(i => i.kind === "task" && !tasks.includes(i.id) &&
+  // Completed tasks come from the report. Only explicitly linked IDs belong to this draft.
+  const completed = new Map(completedTasks.map(task => [task.id, task]));
+  const reported = [...completed.values()].filter(task => !tasks.includes(task.id));
+  const candidates = Array.from(byId.values()).filter(i => i.kind === "task" && !tasks.includes(i.id) && !completed.has(i.id) &&
     contextLabel(i,byId).toLowerCase().includes(query.trim().toLowerCase())).slice(0,30);
   const tasksLabel = t("Task 연결");
   function save() {
@@ -160,6 +215,12 @@ export function DayEditor({ board, date, linked, pending, compare, ...props }: E
   }
   return <Editor {...props} title={displayDate(date,{year:"numeric",month:"long",day:"numeric",weekday:"short"})} dirty={dirty} disabled={!dirty} submit={save} extra={compare && !dirty && <button type="button" onClick={compare}>{t("이 날을 기준으로 비교")}</button>}>
     <label>{t("액션")}<textarea data-first aria-label={t("액션")} rows={2} maxLength={1000} value={action} readOnly={readOnly} placeholder={readOnly ? "—" : t("이날 무엇을 바꿨나요?")} onChange={e => { setAction(e.target.value); setDirty(true); }}/></label>
+    {reported.length > 0 && <div className="iteration-completions">
+      <small>{t("데일리 완료")}</small>
+      <ul aria-label={t("데일리 완료")}>
+        {reported.map(task => <li key={task.id}><span>{task.title}</span>{task.assignees && <small>{task.assignees}</small>}</li>)}
+      </ul>
+    </div>}
     {!!tasks.length && <ul>{tasks.map(id => <li key={id}><span>{byId.get(id)?.title ?? t("연결이 끊긴 Task")}</span>{!readOnly && <button type="button" aria-label={(byId.get(id)?.title ?? "") + " · " + t("제외")} onClick={() => { setTasks(tasks.filter(key => key !== id)); setDirty(true); }}><X size={15}/></button>}</li>)}</ul>}
     {!readOnly && tasks.length < 10 && <details><summary>{tasksLabel}</summary>
       <input type="search" value={query} placeholder={t("Task 또는 프로젝트 검색")} aria-label={t("Task 또는 프로젝트 검색")} onChange={e => setQuery(e.target.value)}/>

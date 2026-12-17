@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { compile, read } from "./helpers/daily-report-fixture.mjs";
 
-const { dayRange, shiftDay, dayMetric, changeFrom, pruneRemovedValues } = compile(await read("lib/iteration-table.ts"));
+const { dayRange, shiftDay, dayMetric, changeFrom, pruneRemovedValues, summaryMetric, dailyCompletions } = compile(await read("lib/iteration-table.ts"));
 const { formatMetricValue } = compile(await read("lib/kr-metric-display-format.ts"));
 
 test("day columns cross leap years and calendar boundaries, independent of local DST", () => {
@@ -44,4 +44,36 @@ test("only intentionally removed manual rows lose values, preserving action-only
   assert.equal(before.days["2026-01-01"].values.remove,1);
   assert.deepEqual(after.days,{"2026-01-01":{ action:"A",values:{} }, "2026-01-02":{note:"N",values:{stay:0}},
     "2026-01-03":{taskIds:["t"],values:{}}});
+});
+
+test("the collapsed summary only compares consecutive days and preserves zero, gaps, estimates and direction", () => {
+  const days = dayRange("2026-12-17",7);
+  const row = { kind:"manual", direction:"decrease", unit:"건" };
+  const values = { "2026-12-10":5, "2026-12-11":0 };
+  const first = summaryMetric({row,values},days);
+  assert.equal(first.point.value,0);
+  assert.equal(first.date,"2026-12-11");
+  assert.deepEqual(first.change,{change:-5,tone:"better"});
+  assert.equal(first.values.length,7);
+  assert.equal(first.values[6],undefined);
+  assert.equal(summaryMetric({row,values:{"2026-12-10":1}},days).date,undefined);
+  const linked = summaryMetric({row:{kind:"project"},values:{}}, days, {
+    points: {"2026-12-14": {value:5,isEstimate:false},"2026-12-16":{value:1,isEstimate:true}},
+    direction:"increase", unit:"명",
+  });
+  assert.equal(linked.date,"2026-12-16");
+  assert.equal(linked.point.isEstimate,true);
+  assert.equal(linked.change,null);
+});
+
+test("only active tasks are displayed with current assignees and without emails or repeated ids", () => {
+  const items = new Map([
+    ["task",{kind:"task",title:"배송",assignments:[
+      {role:"task_assignee",displayName:"지민",email:"a@example.com"},
+      {role:"dri",displayName:"관리자"},
+      {role:"task_assignee",displayName:"유진"}]}],
+    ["project",{kind:"project",title:"운영"}],
+  ]);
+  const tasks = dailyCompletions(["task","task","project","missing"].map(taskId=>({taskId,date:"2026-12-10"})),items);
+  assert.deepEqual(tasks.get("2026-12-10"),[{id:"task",title:"배송",assignees:"지민, 유진"}]);
 });

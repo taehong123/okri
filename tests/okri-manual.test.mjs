@@ -37,19 +37,22 @@ test("KR manual explains source selection, independent Project APIs and factual 
 });
 
 test("Daily iteration help explains shared boards, comparisons and web-only editing", () => {
-  for (const query of ["이터레이션이 뭐야?", "하위 지표 연결 방법", "How do I use Daily Iterations?"]) {
+  for (const query of ["지표 연결 방법", "이터레이션이 뭐야?", "하위 지표 연결 방법", "How do I link a metric in Daily?", "How do I use Daily Iterations?"]) {
     assert.equal(manual.isOkriManualQuestion(query), true, query);
     const { articles } = manual.readOkriManual({ surface: "slack", query });
     assert.equal(articles[0]?.id, "daily", query);
   }
   const { content } = manual.readOkriManual({ topic: "daily" }).articles[0];
-  for (const text of ["데일리 → 이터레이션", "핵심 지표", "하위 지표", "전일 대비", "0은 실제 기록", "Viewer", "Slack·외부 MCP·모바일 앱"]) {
+  for (const text of ["데일리 → 지표 연결", "지표 없이도", "최근 7일", "오늘 값은 선택", "지표 이름을 눌러 날짜별 액션과 지표",
+    "웹·Slack 데일리 완료 기록", "중복 표시하지 않습니다", "Task 완료는 KR 수치를 바꾸지 않습니다", "지표 관리", "핵심 지표", "하위 지표", "전일 대비",
+    "0은 실제 기록", "Viewer", "Slack·외부 MCP·모바일 앱"]) {
     assert.ok(content.includes(text), text);
   }
   for (const query of ["오늘 이터레이션 보여줘", "하위 지표를 추가해줘"]) {
     assert.equal(manual.isOkriManualQuestion(query), false, query);
   }
   const identity = (value) => value;
+  assert.match(slackGuide.SLACK_DAILY_ITERATION_GUIDE, /데일리 → 지표 연결.*Slack에 게시되지 않습니다/);
   assert.ok(slackGuide.slackWorkGuideText(identity).includes(slackGuide.SLACK_DAILY_ITERATION_GUIDE));
   assert.ok(slackGuide.slackWorkGuideBlocks(identity).some(({ text }) => text?.text === slackGuide.SLACK_DAILY_ITERATION_GUIDE));
 });

@@ -72,7 +72,7 @@ test("Project and Routine are peer groups with only child Tasks selectable", asy
     expect(Math.abs(dateBox!.width - actionsBox!.width)).toBeLessThanOrEqual(1);
     expect(actionsBox!.y).toBeGreaterThanOrEqual(dateBox!.y + dateBox!.height);
     const typography = await page.evaluate(() => ({
-      pageDescription: getComputedStyle(document.querySelector(".page-header p")!).fontSize,
+      pageDescription: getComputedStyle(document.querySelector(".daily-editor > header p")!).fontSize,
       taskTitle: getComputedStyle(document.querySelector(".daily-task-option b")!).fontSize,
       taskMeta: getComputedStyle(document.querySelector(".daily-task-option small")!).fontSize,
       navigation: getComputedStyle(document.querySelector(".mobile-navigation .nav-item span")!).fontSize,

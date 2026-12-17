@@ -1,7 +1,8 @@
 import { env } from "cloudflare:workers";
 import { authorizeRequest } from "@/lib/pace-data";
 import {
-  deleteIterationBoard, IterationError, listIterationBoards, MAX_ITERATION_BYTES, saveIterationBoard,
+  deleteIterationBoard, iterationCompletions, IterationError, iterationSummary, listIterationBoards,
+  MAX_ITERATION_BYTES, saveIterationBoard,
 } from "@/lib/daily-iteration";
 
 function json(data: unknown, status = 200) {
@@ -17,6 +18,19 @@ async function handle(request: Request) {
       return json({ code: "iteration_workspace_changed" }, 409);
     }
     if (request.method === "GET") {
+      const query = url.searchParams;
+      const range = query.has("start") || query.has("end") || query.has("itemId");
+      if (query.has("summaryEnd") || query.has("boardId")) {
+        if (range) return json({ code: "iteration_invalid" }, 400);
+        const summary = await iterationSummary(env.DB, auth.ownerId, query.get("summaryEnd") ?? "", query.get("boardId"));
+        return json({ summary });
+      }
+      if (range) {
+        const completed = await iterationCompletions(env.DB, auth.ownerId, {
+          start: query.get("start"), end: query.get("end"), itemIds: query.getAll("itemId"),
+        });
+        return json({ completed });
+      }
       return json({ boards: await listIterationBoards(env.DB, auth.ownerId) });
     }
     const origin = request.headers.get("origin");

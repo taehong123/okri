@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { CalendarDays, CheckSquare, ChevronLeft, ChevronRight, Columns3, CornerDownRight, Flag, ListChecks, NotebookPen, PenLine, Plus, RefreshCw, Settings2 } from "lucide-react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { CalendarDays, CheckSquare, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CornerDownRight, Flag, ListChecks, NotebookPen, PenLine, Plus, RefreshCw, Settings2 } from "lucide-react";
 import { displayDate, getClientLocale, t } from "@/lib/client-language";
-import type { IterationBoard } from "@/lib/daily-iteration";
+import type { IterationBoard, IterationCompletion, IterationSummary } from "@/lib/daily-iteration";
 import type { DailyIterationMetrics } from "@/lib/daily-iteration-metrics";
 import { formatMetricValue, metricDisplayIncrement, type MetricDisplayPreference } from "@/lib/kr-metric-display-format";
-import { changeFrom, dayMetric, dayRange, shiftDay, type IterationItem } from "@/lib/iteration-table";
+import { changeFrom, dailyCompletions, dayMetric, dayRange, shiftDay, summaryMetric, taskAssignees, type IterationItem } from "@/lib/iteration-table";
 import { BoardEditor, DayEditor, rowName, type EditorProps } from "./iteration-editors";
 import "./daily-iteration.css";
 
@@ -14,33 +14,52 @@ type Props = { workspaceId: string; items: IterationItem[]; today: string; readO
 const endpoint = "/api/daily/iteration";
 const fromUrl = () => typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("iteration");
 
-export function DailyWorkspace({ children, ...props }: Props & { children: ReactNode }) {
+export function DailyWorkspace({ children, ...props }: Props & { children: (onSubmitted: () => void) => ReactNode }) {
   const [selected, setSelected] = useState(fromUrl);
+  const [preferred, setPreferred] = useState("");
+  const [submission, setSubmission] = useState(0);
   useEffect(() => {
     const sync = () => setSelected(fromUrl());
     window.addEventListener("popstate", sync);
     return () => window.removeEventListener("popstate", sync);
   }, []);
-  function show(id: string | null) {
+  function show(id: string | null, remember = "") {
     const url = new URL(window.location.href);
     if (id === null) url.searchParams.delete("iteration");
     else url.searchParams.set("iteration", id);
     window.history.replaceState(window.history.state, "", url);
+    if (id === null) setPreferred(remember);
     setSelected(id);
   }
   return <>
-    <div className="view-tabs iteration-tabs">
-      <button aria-pressed={selected === null} className={selected === null ? "active" : ""} onClick={() => show(null)}><ListChecks size={16}/>{t("데일리 보고")}</button>
-      <button aria-pressed={selected !== null} className={selected !== null ? "active" : ""} onClick={() => { if (selected === null) show("1"); }}><Columns3 size={16}/>{t("이터레이션")}</button>
-    </div>
-    <div hidden={selected !== null}>{children}</div>
-    {selected !== null && props.workspaceId && <Iterations {...props} selected={selected} show={show}/>}
+    {props.workspaceId && <Iterations {...props} selected={selected} preferred={preferred} submission={submission} show={show}/>}
+    {children(() => setSubmission(n => n + 1))}
   </>;
 }
 
-function Iterations({ items, workspaceId, readOnly, today, onNotice, selected, show }: Props & { selected: string; show: (id: string) => void }) {
-  const [boards, setBoards] = useState<IterationBoard[]>();
-  const [error, setError] = useState(false);
+// Summaries never contain editable data, personal notes or the board version.
+type Panel = { boards: IterationBoard[] } | { summary: IterationSummary | null };
+
+function useDailyRead<T>(url: string, revision: number) {
+  const [response, setResponse] = useState<{ url: string; revision: number; data?: T }>();
+  useEffect(() => {
+    if (!url) return;
+    const controller = new AbortController();
+    void fetch(url, { signal: controller.signal, cache: "no-store" })
+      .then(async res => {
+        if (!res.ok) throw new Error();
+        const data = await res.json() as T;
+        if (!controller.signal.aborted) setResponse({ url, revision, data });
+      }).catch(() => { if (!controller.signal.aborted) setResponse({ url, revision }); });
+    return () => controller.abort();
+  }, [url, revision]);
+  const current = response?.url === url && response.revision === revision;
+  return { pending: !!url && !current, data: current ? response.data : undefined, replace: (data: T) => setResponse({ url, revision, data }) };
+}
+
+function Iterations({ items, workspaceId, readOnly, today, onNotice, selected, preferred, submission, show }: Props & {
+  selected: string | null; preferred: string; submission: number; show: (id: string | null, remember?: string) => void;
+}) {
   const [attempt, setAttempt] = useState(0);
   const [editor, edit] = useState<"new" | "settings" | { date: string }>();
   const [end, setEnd] = useState(today);
@@ -49,51 +68,43 @@ function Iterations({ items, workspaceId, readOnly, today, onNotice, selected, s
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const [conflict, setConflict] = useState(false);
+  const expanded = selected !== null;
+  const params = new URLSearchParams({ workspaceId });
+  if (!expanded) {
+    params.set("summaryEnd", today);
+    if (preferred) params.set("boardId", preferred);
+  }
+  const panel = useDailyRead<Panel>(endpoint + "?" + params, attempt);
+  const boards = panel.data && "boards" in panel.data ? panel.data.boards : undefined;
+  const summary = panel.data && "summary" in panel.data ? panel.data.summary : null;
   const board = boards?.find(b => b.id === selected) ?? boards?.[0];
-  const byId = new Map(items.map(item => [item.id, item]));
-  const dates = dayRange(end, width);
+  const byId = useMemo(() => new Map(items.map(item => [item.id, item])), [items]);
+  const dates = expanded ? dayRange(end, width) : dayRange(today, 7);
   const base = dates.includes(anchor) ? anchor : "";
-  const ids = board?.rows.flatMap(r => r.kind === "manual" ? [] : [r.itemId]) ?? [];
-  const params = new URLSearchParams({ workspaceId, start: dates[0], end });
-  ids.forEach(id => params.append("itemId", id));
-  const query = ids.length ? params.toString() : "";
-  const [metrics, setMetrics] = useState<{ query: string; result?: DailyIterationMetrics }>();
-  const linked = metrics?.query === query ? metrics.result : undefined;
-  const pending = !!query && metrics?.query !== query;
+  const rows = board?.rows ?? (summary ? [summary.row] : []);
+  const range = new URLSearchParams({ workspaceId, start: dates[0], end: expanded ? end : today });
+  for (const row of rows) if (row.kind !== "manual") range.append("itemId", row.itemId);
+  const query = range.has("itemId") ? range.toString() : "";
+  const metrics = useDailyRead<DailyIterationMetrics>(query && endpoint + "/metrics?" + query, attempt + submission);
+  const linked = Array.isArray(metrics.data?.rows) ? metrics.data : undefined;
+  const pending = metrics.pending;
+  const actions = useDailyRead<{ completed: IterationCompletion[] }>(expanded && query ? endpoint + "?" + query : "", attempt + submission);
+  const completed = useMemo(() => dailyCompletions(actions.data?.completed ?? [], byId), [actions.data, byId]);
   const scroller = useRef<HTMLDivElement>(null);
+  const disclosure = useRef<HTMLButtonElement>(null);
+  const focusAfterToggle = useRef(false);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    void fetch(endpoint + "?" + new URLSearchParams({ workspaceId }), { signal: controller.signal, cache: "no-store" })
-      .then(async res => {
-        if (!res.ok) throw new Error();
-        const data: { boards: IterationBoard[] } = await res.json();
-        if (!Array.isArray(data.boards)) throw new Error();
-        if (!controller.signal.aborted) setBoards(data.boards);
-      }).catch(() => { if (!controller.signal.aborted) setError(true); });
-    return () => controller.abort();
-  }, [attempt, workspaceId]);
-  useEffect(() => {
-    if (!query) return;
-    const controller = new AbortController();
-    void fetch(endpoint + "/metrics?" + query, { signal: controller.signal, cache: "no-store" })
-      .then(async res => {
-        if (!res.ok) throw new Error();
-        const result: DailyIterationMetrics = await res.json();
-        if (!Array.isArray(result.rows)) throw new Error();
-        if (!controller.signal.aborted) setMetrics({ query, result });
-      }).catch(() => { if (!controller.signal.aborted) setMetrics({ query }); });
-    return () => controller.abort();
-  }, [attempt, query]);
   useLayoutEffect(() => {
     const el = scroller.current;
     if (el) el.scrollLeft = el.scrollWidth;
   }, [end, width, board?.id]);
+  useLayoutEffect(() => {
+    if (panel.pending || !focusAfterToggle.current) return;
+    focusAfterToggle.current = false;
+    if (document.activeElement === document.body) disclosure.current?.focus({ preventScroll:true });
+  }, [panel.pending, expanded]);
 
   function reload() {
-    setBoards(undefined);
-    setMetrics(undefined);
-    setError(false);
     setAttempt(n => n + 1);
   }
   function close() { edit(undefined); setProblem(""); setConflict(false); }
@@ -121,8 +132,12 @@ function Iterations({ items, workspaceId, readOnly, today, onNotice, selected, s
       const saved = data.board;
       if (remove ? !data.ok : saved?.id !== next.id) throw new Error();
       const updated = !saved ? rest : next.version ? (boards ?? []).map(b => b.id === next.id ? saved : b) : [...rest, saved];
-      setBoards(updated);
-      if (remove || !next.version) { show(remove ? rest[0]?.id ?? "1" : next.id); setAnchor(""); }
+      if (expanded) panel.replace({ boards: updated });
+      if (remove || !next.version) {
+        show(remove ? rest[0]?.id ?? null : next.id);
+        setAnchor("");
+        if (!next.version) setEnd(today);
+      }
       close();
       onNotice(remove ? t("보드를 삭제했습니다.") : t("저장했습니다."));
     } catch { setProblem(t("저장 결과를 확인할 수 없습니다. 다시 시도해 주세요.")); }
@@ -138,18 +153,39 @@ function Iterations({ items, workspaceId, readOnly, today, onNotice, selected, s
     setAnchor("");
   }
   const refresh = <button type="button" onClick={reload} title={t("새로고침")} aria-label={t("새로고침")}><RefreshCw size={16}/></button>;
-  const create = !readOnly && <button className={board ? "iter-create" : "primary-action"} aria-label={t("보드 만들기")} title={t("보드 만들기")} onClick={() => edit("new")}><Plus size={16}/><span>{t("보드 만들기")}</span></button>;
-  if (error) return <div className="iteration-state" role="alert">{t("보드를 불러오지 못했습니다.")}{refresh}</div>;
-  if (!boards) return <p className="iteration-state" role="status">{t("불러오는 중")}</p>;
-  return <section className="iteration" aria-label={t("이터레이션")}>
-    {!board ? <div className="iteration-start">
-      <h2>{t("어떤 액션 뒤에 지표가 달라졌나요?")}</h2>
-      <p>{t("핵심 지표를 정하고, 함께 볼 하위 지표와 실행한 일을 날짜별로 나란히 기록하세요.")}</p>
-      {create}{readOnly && <p>{t("아직 공유된 보드가 없습니다.")}</p>}
-    </div> : <>
+  const createLabel = board ? t("다른 지표 연결") : t("지표 연결");
+  const create = !readOnly && <button className={board ? "iter-create" : "iter-connect"} aria-label={createLabel} title={createLabel} onClick={() => edit("new")}><Plus size={16}/><span>{createLabel}</span></button>;
+  if (panel.pending) return <div className="iteration-state" role="status">{t("불러오는 중")}</div>;
+  if (!panel.data || (expanded ? !boards : !("summary" in panel.data))) {
+    return <div className="iteration-state" role="alert">{t("지표를 불러오지 못했습니다.")}{refresh}</div>;
+  }
+  if (readOnly && !board && !summary) return null;
+  const summaryRow = summary?.row;
+  const primary = summaryRow && summaryRow.kind !== "manual" ? linked?.rows.find(m => m.itemId === summaryRow.itemId) : undefined;
+  const preview = summary && summaryMetric(summary, dates, primary);
+  return <section className="iteration" aria-label={t("팀 지표")}>
+    {summary && preview ? <div className="iter-brief">
+      <button ref={disclosure} className="iter-expand" aria-expanded={false} onClick={() => { focusAfterToggle.current = true; go(today); setWidth(7); show(summary.id); }}>
+        <ChevronDown size={16}/><span className="sr-only">{t("지표 펼치기")}</span>
+        <span className="iter-title">{rowName(summary.row, byId)}</span>
+        {preview.date && preview.point ? <>
+          <Trend values={preview.values}/>
+          <small><time dateTime={preview.date}>{preview.date === today ? t("오늘") : shortDate(preview.date)}</time></small>
+          <strong>{formatMetricValue(preview.point.value, preview.unit, primary?.display, getClientLocale())}</strong>
+          {preview.point.isEstimate && <small>{t("추정")}</small>}
+          {preview.change && <small className={"iter-" + preview.change.tone}>
+            {t("전일 대비")} {formatChange(preview.change.change, preview.unit, primary?.display)}
+            {preview.previous?.isEstimate && !preview.point.isEstimate && " · " + t("추정")}
+          </small>}
+        </> : <small>{pending ? "…" : query && !linked ? t("지표를 불러오지 못했습니다.") : t("최근 7일 동안 측정한 값이 없습니다.")}</small>}
+      </button>
+      {query && !pending && !linked && refresh}
+    </div> : !board ? create : <>
       <div className="iteration-actions">
-        <select aria-label={t("보드 선택")} title={board.title} value={board.id} onChange={e => { show(e.target.value); setAnchor(""); }}>{boards.map(b => <option key={b.id} value={b.id}>{b.title}</option>)}</select>
-        {!readOnly && <button onClick={() => edit("settings")} aria-label={t("지표 관리")} title={t("지표 관리")}><Settings2 size={17}/></button>}
+        <button ref={disclosure} aria-expanded={true} title={t("지표 접기")} aria-label={t("지표 접기")} onClick={() => { focusAfterToggle.current = true; show(null,board.id); }}><ChevronUp size={16}/></button>
+        {(boards?.length ?? 0) > 1 ? <select aria-label={t("보드 선택")} title={board.title} value={board.id} onChange={e => { show(e.target.value); setAnchor(""); }}>{boards?.map(b => <option key={b.id} value={b.id}>{b.title}</option>)}</select>
+          : <h2>{board.title}</h2>}
+        {!readOnly && <button className="iter-manage" onClick={() => edit("settings")} aria-label={t("지표 관리")} title={t("지표 관리")}><Settings2 size={17}/><span>{t("지표 관리")}</span></button>}
         {refresh}
         {create}
         {!readOnly && <button className="primary-action" onClick={() => edit({ date: end })}><PenLine size={15}/>{end === today ? t("오늘 기록") : t("기록하기")}</button>}
@@ -168,6 +204,7 @@ function Iterations({ items, workspaceId, readOnly, today, onNotice, selected, s
         </select></label>
       </div>
       {query && !pending && !linked && <p role="alert">{t("연결된 지표를 불러오지 못했습니다.")} {refresh}</p>}
+      {query && !actions.pending && !actions.data?.completed && <p role="alert">{t("데일리에서 완료한 Task를 불러오지 못했습니다.")} {refresh}</p>}
       {/* A keyboard stop lets readers scroll horizontally without traversing every cell. */}
       {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
       <div className="iteration-scroll" ref={scroller} role="region" tabIndex={0} aria-label={t("날짜별 액션과 지표")}>
@@ -183,11 +220,19 @@ function Iterations({ items, workspaceId, readOnly, today, onNotice, selected, s
               <th scope="row"><ListChecks size={16}/> {t("액션")}</th>
               {dates.map(day => {
                 const entry = board.days[day];
+                const automatic = completed.get(day)?.filter(task => !entry?.taskIds?.includes(task.id)) ?? [];
                 return <td key={day} className={day === base ? "iter-base" : ""}>
                   <button aria-label={day + " · " + t("액션")} onClick={() => edit({date:day})}>
                     {entry?.action && <span>{entry.action}</span>}
-                    {entry?.taskIds?.map(id => <span key={id}><CheckSquare size={13}/> {byId.get(id)?.title ?? t("연결이 끊긴 Task")}</span>)}
-                    {!entry?.action && !entry?.taskIds?.length && (readOnly ? "—" : <Plus size={15}/>)}
+                    {entry?.taskIds?.map(id => {
+                      const item = byId.get(id);
+                      return <span key={id}><CheckSquare size={13}/> {item?.title ?? t("연결이 끊긴 Task")}
+                        {item && <small>{taskAssignees(item) || t("담당 미지정")}</small>}</span>;
+                    })}
+                    {automatic.slice(0,2).map(task => <span key={task.id}><CheckSquare size={13}/> {task.title}
+                      <small>{t("데일리 완료")} · {task.assignees || t("담당 미지정")}</small></span>)}
+                    {automatic.length > 2 && <small>+{automatic.length - 2}</small>}
+                    {!entry?.action && !entry?.taskIds?.length && !automatic.length && (readOnly ? "—" : <Plus size={15}/>)}
                   </button>
                 </td>;
               })}
@@ -238,8 +283,8 @@ function Iterations({ items, workspaceId, readOnly, today, onNotice, selected, s
       </div>
       <p className="iteration-key">{t("↑ 높을수록 좋음 · ↓ 낮을수록 좋음 · — 데이터 없음")}</p>
     </>}
-    {(editor === "new" || editor === "settings") && <BoardEditor {...editorProps} board={editor === "new" ? undefined : board}/>}
-    {typeof editor === "object" && board && <DayEditor {...editorProps} board={board} date={editor.date} compare={editor.date < end ? () => { setAnchor(editor.date); close(); } : undefined} linked={linked} pending={pending}/>}
+    {(editor === "new" || editor === "settings") && <BoardEditor {...editorProps} board={editor === "new" ? undefined : board} today={today} workspaceId={workspaceId}/>}
+    {typeof editor === "object" && board && <DayEditor {...editorProps} board={board} date={editor.date} completedTasks={completed.get(editor.date)} compare={editor.date < end ? () => { setAnchor(editor.date); close(); } : undefined} linked={linked} pending={pending}/>}
   </section>;
 }
 

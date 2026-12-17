@@ -40,7 +40,8 @@ function setup(t) {
     if (response.status !== 401) assert.equal(response.headers.get("Cache-Control"), "private, no-store");
     return { status: response.status, ...await response.json() };
   }
-  return { ...f, request, login(value) { actor = value; }, put: board => request("PUT", { board }) };
+  const get = (query, workspaceId = "w") => request("GET", undefined, workspaceId + "&" + query);
+  return { ...f, request, get, login(value) { actor = value; }, put: board => request("PUT", { board }) };
 }
 
 test("board round trip preserves row order, date gaps, exact values and zero without modifying KR or daily reports", async t => {
@@ -149,4 +150,103 @@ test("workspace board quota protects backups and still allows existing boards to
   assert.equal((await f.put({ ...first, days: {} })).status, 200);
   for (let i = 2; i < 20; i++) assert.equal((await f.put(board())).status, 200);
   assert.equal((await f.put(board())).code, "iteration_limit");
+});
+
+test("collapsed summary returns just the primary metric, its eight dates, precise zero and no private notes", async t => {
+  const f = setup(t);
+  const query = "summaryEnd=" + date;
+  assert.deepEqual(await f.get(query), { status: 200, summary: null });
+  const b = board();
+  const linked = (await f.put(b)).board;
+  f.sql.exec("UPDATE daily_iteration_boards SET created_at='2026-10-01'");
+  const manual = board();
+  const row = manual.rows.pop();
+  manual.rows.unshift(row);
+  manual.rows.push(b.rows[2]);
+  for (const day of ["2026-12-09", "2026-12-10", "2026-12-18"]) {
+    manual.days[day] = { values: { [row.id]: -1.25, [b.rows[2].id]: 999 } };
+  }
+  manual.days["2026-12-16"] = { action: "No measurements", values: { [b.rows[2].id]: 88 } };
+  assert.equal((await f.put(manual)).status, 200);
+  const before = f.sql.prepare("SELECT total_changes() AS n").get().n;
+  f.login({ ownerId: "w", role: "viewer" });
+  const first = { status: 200, summary: { id: linked.id, title: linked.title, row: linked.rows[0], values: {} } };
+  assert.deepEqual(await f.get(query), first);
+  assert.deepEqual(await f.get(query + "&boardId=" + crypto.randomUUID()), first);
+  assert.deepEqual(await f.get(query + "&boardId=" + manual.id), {
+    status: 200, summary: { id: manual.id, title: manual.title, row, values: {
+      "2026-12-10": -1.25, "2026-12-15": 4.127654321, "2026-12-17": 0,
+    } },
+  });
+  const empty = await f.get("summaryEnd=2026-11-01&boardId=" + manual.id);
+  assert.deepEqual(empty.summary.values, {});
+  assert.equal((await f.get(query, "other")).status, 409);
+  f.login({ ownerId: "other", role: "member" });
+  assert.deepEqual(await f.get(query + "&boardId=" + manual.id, "other"), { status: 200, summary: null });
+  assert.equal(f.sql.prepare("SELECT total_changes() AS n").get().n, before);
+});
+
+test("only recorded Daily completions appear on their effective day, scoped, deduplicated and read-only", async t => {
+  const f = setup(t);
+  const log = (item, day, options = {}) => {
+    const { owner = "w", source = "daily", origin = "daily_completed_selection", status = "done", raw } = options;
+    f.seed("activity_log", {
+      id: crypto.randomUUID(), owner_id: owner, item_id: item, source, action: "updated",
+      payload: raw ?? JSON.stringify({ status, effectiveDate: day, origin, requestId: "request", note: "Never exposed" }),
+      created_at: "2026-12-20T23:30:00.000Z",
+    });
+  };
+  f.seed("daily_submissions", {
+    id: "skip", owner_id: "w", member_id: "m2", scrum_date: "2026-12-14", version: 1,
+    request_id: "request", work_status: "skip", submitted_at: "2026-12-20T23:30:00.000Z",
+  });
+  f.seed("items", { id: "other-p", owner_id: "w", kind: "project", title: "Different project" });
+  f.seed("items", { id: "other-task", owner_id: "w", kind: "task", title: "Unrelated", parent_id: "other-p" });
+  f.seed("items", { id: "foreign-task", owner_id: "other", kind: "task", title: "Secret", parent_id: "p" });
+  log("task2", date, { source: "slack", origin: "slack_daily_publication" });
+  log("task1", "2026-12-12");
+  log("task1", "2026-12-12");
+  log("task1", date);
+  log("task1", "2026-12-11");
+  log("task1", "2026-12-18");
+  log("task1", "2026-12-14"); // matching skip submission
+  log("task2", "2026-12-13", { owner: "other" });
+  log("task2", "2026-12-13", { source: "web" });
+  log("task2", "2026-12-13", { status: "in_progress" });
+  log("task2", "2026-12-13", { origin: "daily_delete_selection" });
+  log("task2", "2026-12-13", { raw: "malformed" });
+  log("task2", "2026-12-13", { raw: '{"status":"done","origin":"daily_completed_selection"}' });
+  for (const id of ["p", "other-task", "foreign-task"]) log(id, date);
+
+  const query = "start=2026-12-12&end=2026-12-17&itemId=";
+  f.login({ ownerId: "w", role: "viewer" });
+  const expected = { status: 200, completed: [
+    { date: "2026-12-12", taskId: "task1" }, { date, taskId: "task1" }, { date, taskId: "task2" },
+  ] };
+  const before = f.sql.prepare("SELECT total_changes() AS n").get().n;
+  for (const ids of ["p", "kr", "p&itemId=kr&itemId=p"]) assert.deepEqual(await f.get(query + ids), expected);
+  for (const id of ["i", "task1", "foreign-task", "missing"]) assert.deepEqual((await f.get(query + id)).completed, []);
+  assert.equal((await f.get(query + "kr", "other")).status, 409);
+  assert.equal(f.sql.prepare("SELECT total_changes() AS n").get().n, before);
+  f.sql.exec("UPDATE items SET archived_at='2026-12-21' WHERE id='task2'");
+  assert.deepEqual((await f.get(query + "p")).completed, expected.completed.slice(0, 2));
+  f.sql.exec("UPDATE items SET status='archived' WHERE id='i'");
+  assert.deepEqual((await f.get(query + "kr")).completed, []);
+  assert.equal((await f.get(query + "p")).completed.length, 2);
+  f.sql.exec("UPDATE items SET archived_at='2026-12-21' WHERE id='p'");
+  assert.deepEqual((await f.get(query + "p")).completed, []);
+});
+
+test("invalid summary and completion queries cannot fall through to the full board list", async t => {
+  const f = setup(t);
+  await f.put(board());
+  const range = "start=2026-11-20&end=2026-12-19";
+  assert.deepEqual(await f.get(range + "&itemId=p"), { status: 200, completed: [] });
+  for (const query of [
+    range, "itemId=kr", "start=2026-12-16&itemId=kr", "end=2026-12-16&itemId=kr",
+    range + "&itemId=", range + "&itemId=p".repeat(21),
+    "start=2026-11-19&end=2026-12-19&itemId=p", "start=2026-12-16&end=2026-12-15&itemId=kr",
+    "start=2026-02-29&end=2026-03-01&itemId=p", "summaryEnd=", "summaryEnd=2026-02-29",
+    "boardId=" + crypto.randomUUID(), "summaryEnd=2026-12-20&boardId=bad", "summaryEnd=2026-12-20&" + range + "&itemId=p",
+  ]) assert.deepEqual(await f.get(query), { status: 400, code: "iteration_invalid" }, query);
 });
