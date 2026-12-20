@@ -547,6 +547,13 @@
       "when": 1795499334721,
       "tag": "0086_metric_display",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "6",
+      "when": 1797463820696,
+      "tag": "0087_daily_iteration_boards",
+      "breakpoints": true
     }
   ]
 }

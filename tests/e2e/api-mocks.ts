@@ -344,6 +344,9 @@ export async function installApiMocks(page: Page, options: { withRoutine?: boole
     if (url.pathname === "/api/routine-properties") return json(route, { properties: [] });
     if (url.pathname === "/api/checklists") return json(route, { items: [] });
     if (url.pathname === "/api/recommendations") return json(route, { recommendations: [] });
+    if (url.pathname === "/api/daily/iteration" && request.method() === "GET") {
+      return json(route, url.searchParams.has("summaryEnd") ? { summary: null } : url.searchParams.has("start") ? { completed: [] } : { boards: [] });
+    }
     if (url.pathname === "/api/daily-scrum" && request.method() === "GET") return json(route, {
       date: "2026-08-30",
       member: { id: "member-1", displayName: "테스트 사용자", email: "owner@example.com", role: "owner" },

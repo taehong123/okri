@@ -1,5 +1,6 @@
 "use client";
 import DailyReportSettings from "./daily-report-settings";
+import { DailyWorkspace } from "./daily-iteration";
 /* eslint-disable @next/next/no-img-element */
 import MetricComparisons from "./metric-comparisons";
 import ProjectOperationsSettings from "./project-operations-settings";
@@ -1343,6 +1344,7 @@ function WorkspaceApp() {
 
   function writeNavigation(view: View, projectId: string | null, taskId: string | null, mode: "push" | "replace" = "push", ticketId: string | null = null) {
     const url = new URL(window.location.href);
+    if (view !== "scrum") url.searchParams.delete("iteration");
     if (view === "home") url.searchParams.delete("view");
     else url.searchParams.set("view", view);
     if (projectId) url.searchParams.set("project", projectId); else url.searchParams.delete("project");
@@ -2660,7 +2662,9 @@ function WorkspaceApp() {
               </section>
             </section>
           )}
-          {activeView === "scrum" && <DailyScrumView workspaceId={currentWorkspace?.id ?? ""} onOpenProject={openProjectPage} onNavigate={navigateView} onOpenTask={openTaskDetail} onNotice={showNotice} />}
+          {activeView === "scrum" && <DailyWorkspace key={currentWorkspace?.id} workspaceId={currentWorkspace?.id ?? ""} items={activeItems} today={localDate()} readOnly={!currentWorkspace || !canWriteWorkspace} onNotice={showNotice}>
+            {onSubmitted => <DailyScrumView workspaceId={currentWorkspace?.id ?? ""} onOpenProject={openProjectPage} onNavigate={navigateView} onOpenTask={openTaskDetail} onNotice={showNotice} onSubmitted={onSubmitted} />}
+          </DailyWorkspace>}
           {activeView === "integrations" && <AppIntegrationsView google={googleStatus} slack={slackStatus} loading={integrationStatusRefreshing || !integrationStatusesLoaded} loadError={integrationStatusError} onGoogleChange={setGoogleStatus} onRefresh={refreshIntegrationStatuses} onNotice={showNotice} />}
           {activeView === "billing" && <BillingView onNotice={showNotice} />}
           {activeView === "recommendations" && <RecommendationsView workspaceId={currentWorkspace?.id ?? ""} items={activeItems} onOpenTask={openTaskDetail} onOpenProject={openProjectPage} onNavigate={navigateView} />}
@@ -4829,7 +4833,7 @@ function MyWorkSection({ title, count, children }: { title: string; count: numbe
 
 function isDailyTaskKey(key: string) { return key.startsWith("task:"); }
 
-function DailyScrumView({ workspaceId, onOpenTask, onOpenProject, onNavigate, onNotice }: { workspaceId: string; onOpenProject: (id: string) => void; onNavigate: (view: View) => void; onOpenTask: (id: string) => void; onNotice: (message: string) => void }) {
+function DailyScrumView({ workspaceId, onOpenTask, onOpenProject, onNavigate, onNotice, onSubmitted }: { workspaceId: string; onOpenProject: (id: string) => void; onNavigate: (view: View) => void; onOpenTask: (id: string) => void; onNotice: (message: string) => void; onSubmitted: () => void }) {
   const initialDate = localDate();
   const initialCacheKey = `daily:${workspaceId}:${initialDate}`;
   const initialScrum = dailyScrumMemoryCache.get(initialCacheKey) ?? null;
@@ -4902,6 +4906,7 @@ function DailyScrumView({ workspaceId, onOpenTask, onOpenProject, onNavigate, on
       const response = await fetch("/api/daily-scrum/submit", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ date, requestId: submitRequestId.current }) });
       const result = await response.json() as { error?: string; submission?: DailySubmission };
       if (!response.ok) throw new Error(apiError(result, "데일리를 확정하지 못했습니다."));
+      onSubmitted();
       submitRequestId.current = crypto.randomUUID();
       await reload(); onNotice(isRevision
         ? t("데일리 수정 내용을 반영했습니다. 기존 Slack 공유를 업데이트하고 있습니다.")

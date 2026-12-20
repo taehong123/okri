@@ -145,5 +145,12 @@
     "rollbackPlan": "Keep the additive preferences table. Older servers ignore formatting preferences while existing measurements remain available.",
     "dataPreservation": "No existing rows are changed. Workspace ownership and revision checks scope configuration updates. Business backups preserve display settings and old snapshots supply an empty default.",
     "reviewedBy": "Codex SQLite guards and mobile compatibility review, 2026-11-24"
+  },
+  "drizzle/0087_daily_iteration_boards.sql": {
+    "sha256": "873c3261f752120db15a6d5b55acba2c739bf350a090bf178417ef2d24ffb817",
+    "v1Compatibility": "Web-only storage for a shared workspace board. The migration leaves native v1, Daily submissions, KR definitions, observed values and rollups unchanged.",
+    "rollbackPlan": "Retain the additive table and its backup revision triggers on code rollback. Re-enable the board reader before restoring a snapshot that includes boards.",
+    "dataPreservation": "Workspace and board identifiers form a composite key. Existing rows are never rewritten. Actions, notes and manual observations participate in workspace backups and follow workspace deletion. Older snapshots default to no boards.",
+    "reviewedBy": "Codex SQLite workspace isolation, backup and mobile compatibility review, 2026-12-17"
   }
 }

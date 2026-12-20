@@ -1,6 +1,6 @@
 import { slackWorkGuideText } from "./slack-work-command-guide";
 
-export const OKRI_MANUAL_VERSION = "2026-12-11";
+export const OKRI_MANUAL_VERSION = "2026-12-17";
 export const MANUAL_SURFACES = ["web", "slack", "mcp"] as const;
 export type ManualSurface = (typeof MANUAL_SURFACES)[number];
 
@@ -68,9 +68,21 @@ Slack에서 /okri ticket 또는 !티켓관리를 사용하면 티켓 운영 창�
 승인 후 포트가 착수 전 보안 검사를 합니다. 일반 경고는 담당자가 확인 사유를 남겨 진행할 수 있지만 비밀정보·외부 반출·격리 해제는 우회할 수 없습니다. 개발은 비밀정보를 제외한 복사본에서 수행하며 검토용 패치를 로컬에 저장합니다. 운영 반영이나 배포 완료를 의미하지 않습니다. 질문은 담당자 답변 후 재검증하고, 진행 보고는 10분마다 공유합니다. 완료 문안을 검토·수정해 공유 승인하면 지정한 Slack 요청자를 태그하여 고객 원문 스레드에 안내합니다. 미배정·미승인·답변·보안 경고·완료 미공유 상태와 처리 이력은 웹에서 확인합니다. 모바일 전용 자동화 화면과 외부 MCP 자동화 설정 도구는 제공하지 않습니다.`,
   },
   {
-    id: "daily", title: "데일리 작성·공유와 요약 봇", keywords: ["daily", "데일리", "스크럼", "어제", "오늘", "미공유", "요약", "회고", "리뷰"],
+    id: "daily", title: "데일리 작성·공유, 지표 연결과 요약 봇", keywords: ["daily", "데일리", "스크럼", "어제", "오늘", "미공유", "요약", "회고", "리뷰", "이터레이션", "iteration", "하위 지표", "하위지표", "지표 연결", "지표연결", "link metric", "link a metric"],
     content: `데일리에서 담당 업무를 확인하고 오늘 할 업무를 선택한 뒤 공유합니다. 업무 선택/초안 저장과 팀에 공유 완료는 다른 단계입니다. 공유 결과와 상태 표시를 확인하세요.
 담당 업무 전체(availableWork), 현재 선택한 계획(selectedWork), 마지막 공유 내용(latestSubmittedWork)은 서로 다릅니다. 선택하지 않은 업무를 담당 목록 누락으로 판단하지 않습니다.
+
+웹의 데일리 → 지표 연결에서 시작합니다. 지표 없이도 데일리를 제출할 수 있습니다.
+
+1. KR·프로젝트를 골라 최근 측정값을 미리 보거나 지표 이름을 직접 입력합니다. 오늘 값은 선택 사항입니다.
+2. 저장하면 핵심 지표의 최근 7일 중 마지막 측정일과 값이 보입니다. 전날 값이 있으면 전일 대비 증감도 표시합니다.
+3. 지표 이름을 눌러 날짜별 액션과 지표를 펼치고 메모를 남깁니다. 연결한 KR·프로젝트의 Task는 웹·Slack 데일리 완료 기록이 있는 날에만 자동 표시됩니다. 날짜를 추정하거나 같은 날 직접 연결한 Task를 중복 표시하지 않습니다. Task 완료는 KR 수치를 바꾸지 않습니다.
+4. ‘지표 관리’에서 보드 이름과 지표 순서를 바꾸거나 하위 지표를 19개까지 추가합니다. 첫 지표가 핵심입니다. 새 보드는 ‘다른 지표 연결’로 만듭니다.
+
+기준일을 골라 이후 수치와 비교하세요. 0은 실제 기록이며 빈 날은 비교에서 제외합니다. 수치만으로 원인을 단정할 수 없습니다.
+
+기록은 워크스페이스에 공유됩니다. 저장해도 데일리 제출·Slack 게시·Task 변경은 없습니다. 직접 입력 지표를 제거하면 해당 값도 삭제됩니다. Viewer는 조회만 가능합니다. Slack·외부 MCP·모바일 앱에서는 편집할 수 없습니다.
+
 Slack에서 /okri daily 또는 /okri 데일리로 개인 데일리 작성창을 엽니다. !데일리 명령은 없습니다.
 Slack 데일리는 Task마다 라디오 버튼으로 선택 안 함 / 오늘 꼭 할 일 / 여유되면 할 일 / 완료 / 아카이브 중 하나를 선택합니다. 프로젝트는 제목과 Task 추가 버튼만 표시하며 별도로 선택하거나 완료하지 않습니다. 다른 사람의 프로젝트라도 나에게 할당된 Task는 표시합니다.
 오늘 꼭 할 일은 오늘 완료하기로 정한 업무, 여유되면 할 일은 그 이후 진행할 추가 업무입니다. 날짜별 데일리 구분이며 Task 기한이나 우선순위를 변경하지 않습니다. 개인 공유와 팀 요약에도 구분을 유지합니다. 완료와 아카이브는 제출할 때 반영하며 아카이브한 Task는 휴지통에서 복구할 수 있습니다.
@@ -144,10 +156,10 @@ export function isOkriManualQuestion(input: string) {
   // An imperative to create/update actual work wins over documentation words in its title.
   if (/(?:만들어|생성해|추가해|등록해|저장해|수정해|삭제해|완료해|배정해|연결해|정리해)\s*(?:줘|주세요|줄래|라)|^(?:please\s+)?(?:create|save|delete|update|assign)\s+(?:a|an|the|this|that|my)\b/iu.test(text)) return false;
   if (/^!?\s*(?:(?:okri|오크리)\s*)?(?:도움말|매뉴얼|메뉴얼|사용법|사용방법|사용 방법|help|manual)[?.!\s]*$/iu.test(text)) return true;
-  const product = /okri|오크리|okr|objective|key result|\bkr\b|initiative|project|task|routine|ticket|프로젝트|테스크|태스크|루틴|티켓|데일리|슬랙|slack|canvas|허들|속성|템플릿|체크리스트|내\s*업무|명령어|기능|사용법|사용\s*방법|매뉴얼|메뉴얼|manual|capabilities|features/iu.test(text);
+  const product = /okri|오크리|okr|objective|key result|\bkr\b|initiative|project|task|routine|ticket|프로젝트|테스크|태스크|루틴|티켓|데일리|이터레이션|하위\s*지표|지표\s*연결|\bdaily iterations?\b|\blink (?:a )?metrics?\b|슬랙|slack|canvas|허들|속성|템플릿|체크리스트|내\s*업무|명령어|기능|사용법|사용\s*방법|매뉴얼|메뉴얼|manual|capabilities|features/iu.test(text);
   const usage = /사용법|사용\s*방법|매뉴얼|메뉴얼|도움말|명령어|기능|\b(?:manual|guide|help|capabilities|features|commands)\b/iu.test(text);
   const howTo = /어떻게|어떡|방법|\bhow\s+(?:do|can|to|should)\b/iu.test(text)
-    && /생성|만들|만드|수정|삭제|완료|연결|사용|공유|추가|\b(?:create|use|edit|delete|connect|share|add|complete)\b/iu.test(text);
+    && /생성|만들|만드|수정|삭제|완료|연결|사용|공유|추가|\b(?:create|use|edit|delete|connect|link|share|add|complete)\b/iu.test(text);
   const definition = !/내\s|우리|현재|오늘|어제|지난|이번|\b(?:my|our|current|today)\b/iu.test(text)
     && /차이|무엇인가|뭐야|뭐예요|뭔가요|\bwhat\s+(?:is|are)\b/iu.test(text);
   return product && (usage || howTo || definition);
