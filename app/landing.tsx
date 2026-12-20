@@ -22,11 +22,8 @@ export function LandingScreen({ reason, onSignIn }: { reason: string | null; onS
   const signingInRef = useRef(false);
   const scrollFrame = useRef<number | null>(null);
   const unavailable = reason === "missing_config";
-  const [pilot, setPilot] = useState(false);
-  useEffect(() => {
-    setPilot(new URLSearchParams(location.search).get("pilot") === "1");
-    trackGrowth("landing_view");
-  }, []);
+  const pilot = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("pilot") === "1";
+  useEffect(() => { trackGrowth("landing_view"); }, []);
 
   useEffect(() => {
     const node = viewport.current;
