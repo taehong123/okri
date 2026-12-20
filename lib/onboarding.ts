@@ -71,5 +71,5 @@ export function setupFileInput(draft: SetupDraft) {
 // Explicit destinations (invitations, detail links and OAuth returns) always win.
 export function canAutoOpenSetup(search: string, hash: string) {
   const params = new URLSearchParams(search);
-  return !hash && [...params.keys()].every((key) => key === "release") && !params.has("auth");
+  return !hash && [...params.keys()].every((key) => key === "release" || key === "utm_source") && !params.has("auth");
 }

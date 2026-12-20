@@ -1,6 +1,6 @@
 import { slackWorkGuideText } from "./slack-work-command-guide";
 
-export const OKRI_MANUAL_VERSION = "2026-12-17";
+export const OKRI_MANUAL_VERSION = "2026-12-20";
 export const MANUAL_SURFACES = ["web", "slack", "mcp"] as const;
 export type ManualSurface = (typeof MANUAL_SURFACES)[number];
 
@@ -9,15 +9,14 @@ type ManualArticle = { id: string; title: string; keywords: string[]; content: s
 // Product documentation only. Never insert workspace records or user-authored text here.
 export const OKRI_MANUAL_ARTICLES: readonly ManualArticle[] = [
   {
-    id: "start", title: "시작하기와 AI 대화", keywords: ["시작", "처음", "온보딩", "사용법", "사용방법", "사용 방법", "guide", "getting started"],
-    content: `OKRI는 목표와 실행 업무를 연결하는 도구입니다. OKR에서 달성할 변화를 정하고, Project·Routine·Ticket 아래 Task로 실행합니다.
-웹의 AI 대화에서 목표나 업무를 설명하면 초안을 정리할 수 있습니다. 사용법 질문은 설명만 하며, 웹 AI 초안은 생성/저장 동작을 완료하기 전에는 실제 업무가 아닙니다.
-기존 업무를 확인·수정할 때는 해당 항목의 상세를 엽니다. 내 업무에서는 담당 업무를 확인하고 기한순/우선순위순으로 정렬합니다.
-초대 링크로 참여한 사람은 초대된 워크스페이스를 확인하세요. 개인 워크스페이스와 팀 워크스페이스의 데이터는 서로 다릅니다.
-예시: "OKR과 Project는 어떻게 달라?", "프로젝트 생성 방법 알려줘", "Slack에서 가능한 명령어 전부 알려줘".
-모바일 1.2.0 후보에는 우선순위·기한 정렬, 전체 마감 범위 간트와 KR 현재·기간·누적 실적, 비교, 프로젝트별 기여와 원장 조회가 있습니다. 측정 규칙·API 연결 편집과 원장 정정은 웹·MCP에서 합니다. 후보 준비는 스토어 공개 배포 완료를 뜻하지 않으며 설치 앱은 스토어 업데이트가 필요합니다.
-알림은 앱의 알림 목록에서 확인합니다. 원격 푸시는 발송 서버와 플랫폼 인증을 갖춘 별도 빌드에서만 활성화되며, 앱 내 알림만 지원하는 빌드는 기기 권한을 요청하거나 푸시 켜기 버튼을 표시하지 않습니다.
-이 매뉴얼은 제품 사용법이며 현재 계정의 연결 성공 여부나 실제 업무 현황을 증명하지 않습니다.`,
+    id: "start", title: "시작하기·AI 대화·의견 보내기", keywords: ["시작", "처음", "온보딩", "사용법", "사용방법", "사용 방법", "guide", "getting started", "의견 보내", "제품 피드백", "파일럿", "사용 통계", "오류 신고", "개선 제안", "pilot", "send feedback", "usage statistics"],
+    content: `OKR에서 목표를 정하고 Project·Routine·Ticket 아래 Task로 실행합니다. 초대받은 팀과 개인 워크스페이스를 구분하세요. 내 업무에서 우선순위·기한순으로 보고 상세에서 수정합니다.
+웹 AI 대화에 목표를 설명하면 초안을 만듭니다. 직접 생성·저장해야 반영됩니다. “프로젝트 생성 방법 알려줘” 같은 사용법 질문은 설명만 합니다.
+웹 /pilot에서 로그인 없이 영업팀 예시의 기준일을 바꿔 회신·미팅을 비교하고 다음 액션을 고릅니다. 예시는 업무로 저장되거나 Slack에 전송되지 않습니다. /?pilot=1에서 로그인 후 팀 규모와 해결할 문제를 적고 ‘파일럿 신청하기’를 눌러야 접수됩니다.
+웹 사이드바 ‘의견 보내기’(모바일 웹은 더보기)에서 오류 신고·개선 제안·사용 문의·파일럿 신청을 보냅니다. 민감한 정보는 빼세요. 본인의 ‘내역’에서 운영팀 답변을 읽고 ‘도움이 됐어요’로 마치거나 ‘아직 해결되지 않았어요’ → ‘재문의하기’를 누릅니다. Slack·외부 MCP·설치 앱은 접수와 답변을 지원하지 않습니다.
+로그인 화면·/pilot·개인 설정에서 이 브라우저의 ‘사용 통계’를 끌 수 있습니다. /growth의 사용 분석·의견함은 OKRI 운영자 전용입니다.
+모바일 1.2.0 후보는 우선순위·기한 정렬, 전체 마감 범위 간트, KR 현재·기간·누적 실적과 비교, Project별 기여·원장 조회를 지원합니다. 측정 규칙·API 편집과 원장 정정은 웹·MCP에서 합니다. 후보 준비와 스토어 공개 배포 완료는 별개이며 설치 앱은 스토어에서 업데이트합니다.
+앱 내 알림 목록을 확인하세요. 원격 푸시와 권한 요청은 발송 서버·플랫폼 인증을 갖춘 별도 빌드에서만 지원합니다.`,
   },
   {
     id: "structure", title: "Objective·KR·Initiative와 업무 구조", keywords: ["okr", "objective", "목표", "key result", "kr", "이니셔티브", "initiative", "계층", "구조", "차이", "hierarchy"],
@@ -132,11 +131,9 @@ Project 생성은 제안 내용을 먼저 공개하고 다음 요청에서 승�
   },
   {
     id: "permissions", title: "계정 연결·권한·워크스페이스", keywords: ["권한", "계정", "멤버", "member", "viewer", "admin", "owner", "초대", "oauth", "mcp", "연결", "로그인", "permission"],
-    content: `워크스페이스마다 데이터와 멤버 권한이 분리됩니다. Owner/Admin의 관리 권한, Member의 업무 권한, Viewer의 조회 권한을 구분합니다. AI도 같은 서버 권한 검사를 받으며 권한 오류를 우회할 수 없습니다.
-Slack 연결은 워크스페이스의 Slack 앱 설치와 사용자별 OKRI 계정 연결이 구분됩니다. 앱이 설치되었어도 현재 Slack 사용자가 OKRI 멤버에 연결되지 않으면 계정 연결이 필요할 수 있습니다.
-외부 AI의 MCP 연결은 OAuth로 인증하고 해당 클라이언트에서 OKRI 도구가 실제로 표시되는지 확인합니다. 주소를 대화창에 붙여 넣는 것만으로 설치·인증이 완료되지는 않습니다.
-제품 매뉴얼은 읽기 전용입니다. 실제 고객 데이터, 사용자의 권한, 연결 상태를 포함하지 않습니다. 매뉴얼을 읽은 것을 실제 항목 조회나 변경 완료로 보고하면 안 됩니다.
-이름 표시는 워크스페이스 멤버 연결을 기준으로 확인하고 문자열 이름만 보고 다른 사람에게 업무를 배정하지 않습니다.
+    content: `워크스페이스별로 데이터와 권한이 분리됩니다. Owner/Admin은 관리, Member는 업무, Viewer는 조회 권한을 가지며 AI도 같은 검사를 거칩니다.
+Slack 앱 설치 후 사용자별 OKRI 계정을 연결합니다. 배정 전 실제 멤버를 확인하세요. 외부 MCP는 OAuth 인증 후 클라이언트의 OKRI 도구 목록을 확인합니다.
+읽기 전용 매뉴얼은 실제 고객 데이터·권한·연결 상태나 작업 결과를 제공하지 않습니다.
 외부 MCP에서 get_workspace_invite_link로 현재 워크스페이스의 유효한 공동 초대링크만 조회합니다. 없으면 없다고 반환하며 조회·생성 모두 메일을 보내지 않습니다. create_workspace_invite_link는 관리자만 실행하고 기본 가입 역할은 일반 멤버입니다. Slack AI에는 초대링크 관리 도구를 제공하지 않습니다.
 get_workspace_invite_link의 반환값은 found, workspaceId, workspaceName, inviteUrl, role, expiresAt입니다. 현재 권한이 있는 워크스페이스만 대상으로 하며 workspace_id는 현재 워크스페이스 확인용입니다. 유효한 링크가 없으면 found=false이고 URL·역할·만료 시각은 null입니다. 읽기만으로 링크 생성·만료 연장·메일 발송·상태 변경을 하지 않습니다. 이메일이 지정된 개별 초대 URL은 공동 링크로 반환하지 않습니다.
 create_workspace_invite_link는 기본 role=member, expires_in_days=30이며 1~30일과 member/viewer/admin 역할을 명시할 수 있습니다. 같은 역할의 유효한 링크는 그대로 돌려주며 만료 시각을 연장하지 않습니다. 기존 링크 교체와 역할 변경은 replace_existing=true로 명시해야 하며 이전 링크는 즉시 무효가 됩니다. 링크를 받은 사람은 로그인 후 웹에서 직접 가입을 확인합니다. 좌석 제한·중복 계정·이메일 충돌을 검사하고 기존 멤버 역할은 유지합니다. 가입 후 list_team_members에서 확인한 실제 멤버 ID로 Project DRI와 Task 담당자를 연결합니다. 초대 중인 이름만 보고 자동 배정하지 않습니다. 링크 가입 UI는 웹에서 제공하며 기존 네이티브 가입 화면과 이메일 초대는 변경하지 않습니다.`,
@@ -156,6 +153,8 @@ export function isOkriManualQuestion(input: string) {
   // An imperative to create/update actual work wins over documentation words in its title.
   if (/(?:만들어|생성해|추가해|등록해|저장해|수정해|삭제해|완료해|배정해|연결해|정리해)\s*(?:줘|주세요|줄래|라)|^(?:please\s+)?(?:create|save|delete|update|assign)\s+(?:a|an|the|this|that|my)\b/iu.test(text)) return false;
   if (/^!?\s*(?:(?:okri|오크리)\s*)?(?:도움말|매뉴얼|메뉴얼|사용법|사용방법|사용 방법|help|manual)[?.!\s]*$/iu.test(text)) return true;
+  if (/(?:파일럿\s*(?:신청|체험)|의견 보내기|제품 피드백|사용 통계|오류 신고|개선 제안|\b(?:apply for|request) (?:a |the )?pilot\b|send feedback|usage statistics)/iu.test(text)
+    && /방법|어떻게|어디서|사용법|뭐야|뭔가요|\b(?:how (?:can|do|to)|where (?:can|do)|what (?:is|are))\b/iu.test(text)) return true;
   const product = /okri|오크리|okr|objective|key result|\bkr\b|initiative|project|task|routine|ticket|프로젝트|테스크|태스크|루틴|티켓|데일리|이터레이션|하위\s*지표|지표\s*연결|\bdaily iterations?\b|\blink (?:a )?metrics?\b|슬랙|slack|canvas|허들|속성|템플릿|체크리스트|내\s*업무|명령어|기능|사용법|사용\s*방법|매뉴얼|메뉴얼|manual|capabilities|features/iu.test(text);
   const usage = /사용법|사용\s*방법|매뉴얼|메뉴얼|도움말|명령어|기능|\b(?:manual|guide|help|capabilities|features|commands)\b/iu.test(text);
   const howTo = /어떻게|어떡|방법|\bhow\s+(?:do|can|to|should)\b/iu.test(text)

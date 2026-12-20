@@ -131,6 +131,7 @@ test("successful committed commands acknowledge even when web response shape evo
 test("existing daily command handlers still accept frozen idempotency and parent selections", async () => {
   const calls = [], dependencies = {
     "@/lib/pace-data": { authorizeRequest: async () => ({ ownerId: "workspace-1", userId: "user-1" }), serializeItem: t => t },
+    "@/lib/growth-events": {recordBusiness: async request => assert.equal(request.headers.has("cookie"), false)},
     "@/lib/daily-bot": { createExplicitDailyTask: async (a, body) => { calls.push({ a, body }); return { id: "new-task" }; } },
     "../route": { dailyRouteError: e => { throw e; } },
   };

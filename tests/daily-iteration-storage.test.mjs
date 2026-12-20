@@ -28,6 +28,7 @@ function setup(t) {
   f.sql.exec(migration);
   let actor = { ownerId: "w", userId: "u2", role: "member" };
   const api = compile(route, {
+    "@/lib/growth-events": {recordBusiness: async () => {}},
     "cloudflare:workers": { env: { DB: f.db } },
     "@/lib/pace-data": { authorizeRequest: async () => actor },
     "@/lib/daily-iteration": storage,

@@ -1,5 +1,6 @@
 import { acceptWorkspaceInvitation, authorizeRequest } from "@/lib/pace-data";
 import { BillingLimitError } from "@/lib/billing";
+import { recordBusiness } from "@/lib/growth-events";
 
 export async function POST(request: Request) {
   const authorization = await authorizeRequest(request);
@@ -9,6 +10,7 @@ export async function POST(request: Request) {
     const token = typeof payload.token === "string" ? payload.token.trim() : "";
     if (!token) return Response.json({ error: "Invitation token is required" }, { status: 400 });
     const result = await acceptWorkspaceInvitation(authorization, token);
+    await recordBusiness(request, authorization, "member_joined", result.workspaceId);
     return Response.json(result, {
       headers: {
         "Set-Cookie": `okri_workspace_id=${encodeURIComponent(result.workspaceId)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${60 * 60 * 24 * 365}`,

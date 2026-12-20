@@ -586,6 +586,7 @@ test("Generic drafts API cannot forge or overwrite system review state", async (
 test("REST integration token cannot bypass Project review by claiming source=web", async () => {
   let created = 0;
   const route = compile(await readFile(new URL("../app/api/items/route.ts", import.meta.url), "utf8"), {
+    "@/lib/growth-events": {recordBusiness: async () => {}},
     "cloudflare:workers": { env: { DB: {} } },
     "@/lib/pace-data": { authorizeRequest: async () => ({ ...identity, apiToken: true }), ensureWorkspace: async () => {}, createItem: async () => { created++; }, ITEM_STATUSES: ["todo"] },
     "@/lib/billing": { BillingLimitError: class extends Error {} },
@@ -604,6 +605,7 @@ test("REST integration token cannot silently default a Task to General", async (
     routines: [], fallback: { id: "general", title: "General" },
   };
   const route = compile(await readFile(new URL("../app/api/items/route.ts", import.meta.url), "utf8"), {
+    "@/lib/growth-events": {recordBusiness: async () => {}},
     "cloudflare:workers": { env: { DB: {} } },
     "@/lib/pace-data": {
       authorizeRequest: async () => ({ ...identity, apiToken: true }), ensureWorkspace: async () => {},

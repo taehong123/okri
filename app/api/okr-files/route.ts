@@ -1,3 +1,4 @@
+import { recordBusiness } from "@/lib/growth-events";
 import { authorizeRequest, ensureWorkspace, ItemDeletePermissionError } from "@/lib/pace-data";
 import { createOkrFile, OkrFileConflictError, type OkrFileSaveInput } from "@/lib/okr-files";
 
@@ -8,6 +9,7 @@ export async function POST(request: Request) {
     await ensureWorkspace(authorization.ownerId);
     const payload = await request.json() as OkrFileSaveInput;
     const file = await createOkrFile(authorization.ownerId, authorization.userId, payload);
+    await recordBusiness(request, authorization, "item_created");
     return Response.json({ file }, { status: 201 });
   } catch (error) {
     return routeError(error);

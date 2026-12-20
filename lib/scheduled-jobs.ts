@@ -53,6 +53,10 @@ export async function runScheduledJobs(runtime: ScheduledRuntime, scheduledAt = 
     ["notifications", runNotificationJobs(runtime, scheduledAt)],
   ];
 
+  if (scheduledAt.getUTCMinutes() === 0) {
+    jobs.push(["growth_retention", runtime.DB.prepare("DELETE FROM growth_events WHERE created_at < ?")
+      .bind(new Date(scheduledAt.getTime() - 30 * 86400000).toISOString()).run()]);
+  }
   if (scheduledAt.getUTCMinutes() % 15 === 0) {
     jobs.push(
       ["billing", runBillingBatch()],

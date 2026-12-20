@@ -1,3 +1,4 @@
+import { recordBusiness } from "@/lib/growth-events";
 import { env } from "cloudflare:workers";
 import { authorizeRequest, ensureWorkspace, listUserWorkspaces } from "@/lib/pace-data";
 import { readLanguagePreferences } from "@/lib/language-preferences";
@@ -73,6 +74,7 @@ export async function POST(request: Request) {
       statements = prepared.statements;
     }
     await db.batch([setupGuard(db, auth.userId, raw, next), ...statements]);
+    if (input.action === "save" && next.workspaceId) await recordBusiness(request, auth, "item_created", next.workspaceId);
     return Response.json({ onboarding: next }, { headers });
   } catch (error) {
     const conflict = error instanceof Error && /setup_revision_conflict|malformed JSON/i.test(error.message);

@@ -1,6 +1,7 @@
 import { createExplicitDailyTask } from "@/lib/daily-bot";
 import { authorizeRequest, serializeItem } from "@/lib/pace-data";
 import { dailyRouteError } from "../route";
+import { recordBusiness } from "@/lib/growth-events";
 
 export async function POST(request: Request) {
   const authorization = await authorizeRequest(request);
@@ -14,6 +15,7 @@ export async function POST(request: Request) {
       parentId: typeof payload.parentId === "string" ? payload.parentId : null,
       requestId: typeof payload.requestId === "string" ? payload.requestId : undefined,
     });
+    await recordBusiness(request, authorization, "item_created");
     return Response.json({ task: serializeItem(task) }, { status: 201 });
   } catch (error) {
     return dailyRouteError(error);

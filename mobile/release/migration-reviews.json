@@ -152,5 +152,19 @@
     "rollbackPlan": "Retain the additive table and its backup revision triggers on code rollback. Re-enable the board reader before restoring a snapshot that includes boards.",
     "dataPreservation": "Workspace and board identifiers form a composite key. Existing rows are never rewritten. Actions, notes and manual observations participate in workspace backups and follow workspace deletion. Older snapshots default to no boards.",
     "reviewedBy": "Codex SQLite workspace isolation, backup and mobile compatibility review, 2026-12-17"
+  },
+  "drizzle/0088_product_feedback.sql": {
+    "sha256": "9313e83be775af4016b11d217c94c8da2842126eaee9c647486a92759cebec2e",
+    "v1Compatibility": "Additive web-only tables and indexes. No new fields or requirements for the installed mobile v1 clients.",
+    "rollbackPlan": "Keep the additive tables on rollback. Older binaries ignore them. Continue retention for collected statistics even while monitoring is disabled.",
+    "dataPreservation": "Account feedback and versioned replies live outside workspace exports. The new table references users with ON DELETE CASCADE to honor deletion. Unique request IDs protect retries.",
+    "reviewedBy": "Codex source review of SQLite foreign keys, isolation and frozen mobile contracts, 2026-12-20"
+  },
+  "drizzle/0089_growth.sql": {
+    "sha256": "16584a386a955f0d27639ca236074505a1691a9f2160ceb8f5680791cb524990",
+    "v1Compatibility": "Additive web-only tables and indexes. No new fields or requirements for the installed mobile v1 clients.",
+    "rollbackPlan": "Keep the additive tables on rollback. Older binaries ignore them. Continue retention for collected statistics even while monitoring is disabled.",
+    "dataPreservation": "Service roles and 30-day events stay outside customer workspace backups. Cascades remove new records with the account or workspace. No older tables or rows are altered.",
+    "reviewedBy": "Codex source review of SQLite foreign keys, isolation and frozen mobile contracts, 2026-12-20"
   }
 }

@@ -2125,3 +2125,46 @@ export const dailyIterationBoards = sqliteTable("daily_iteration_boards", {
   check("iteration_days", sql`json_valid(${t.daysJson}) and json_type(${t.daysJson}) = 'object'`),
   check("iteration_version", sql`${t.version} > 0`),
 ]);
+
+export const productFeedback = sqliteTable("product_feedback", {
+  id: text("id").primaryKey().notNull(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  requestId: text("request_id").notNull(),
+  category: text("category").notNull(),
+  message: text("message").notNull(),
+  status: text("status").notNull(),
+  historyJson: text("history_json").notNull(),
+  version: integer("version").notNull(),
+  readVersion: integer("read_version").notNull(),
+  createdAt: text("created_at").notNull(),
+  updatedAt: text("updated_at").notNull(),
+}, t => [
+  uniqueIndex("idx_product_feedback_request").on(t.userId,t.requestId),
+  index("idx_product_feedback_user").on(t.userId,t.updatedAt,t.id),
+  index("idx_product_feedback_status").on(t.status,t.updatedAt,t.id),
+  check("feedback_category", sql`${t.category} IN ('pilot','idea','issue','question')`),
+  check("feedback_message", sql`length(trim(${t.message})) BETWEEN 1 AND 2000`),
+  check("feedback_status", sql`${t.status} IN ('open','replied','reopened','resolved')`),
+  check("feedback_history", sql`json_valid(${t.historyJson}) AND json_type(${t.historyJson}) = 'array'`),
+  check("feedback_version", sql`${t.version} = json_array_length(${t.historyJson}) + 1 AND ${t.readVersion} BETWEEN 1 AND ${t.version}`),
+]);
+
+export const growthAccess = sqliteTable("growth_access", {
+  userId: text("user_id").primaryKey().notNull().references(() => users.id, { onDelete: "cascade" }),
+  role: text("role").notNull(),
+}, t => [check("growth_role", sql`${t.role} IN ('internal','operator')`)]);
+
+export const growthEvents = sqliteTable("growth_events", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  visitor: text("visitor").notNull(),
+  userId: text("user_id").references(() => users.id, { onDelete: "cascade" }),
+  workspaceId: text("workspace_id").references(() => workspaces.id, { onDelete: "cascade" }),
+  event: text("event").notNull(),
+  channel: text("channel").notNull(),
+  createdAt: text("created_at").notNull(),
+}, t => [
+  index("growth_by_time").on(t.createdAt),
+  index("growth_by_user").on(t.userId,t.createdAt),
+  index("growth_by_visit").on(t.visitor,t.event,t.createdAt),
+  check("visitor_uuid_length", sql`length(${t.visitor})=36`),
+]);

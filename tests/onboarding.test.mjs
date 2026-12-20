@@ -145,6 +145,7 @@ test("setup API enforces identity, explicit confirmation, destination rights and
     const state = goalState();
     sql.prepare("INSERT INTO users VALUES ('u', ?)").run(JSON.stringify(state));
     const route = await load("../app/api/account/onboarding/route.ts", {
+      "@/lib/growth-events": { recordBusiness: async () => {} },
       "cloudflare:workers": { env: { DB: db } },
       "@/lib/pace-data": {
         authorizeRequest: async (request, options) => readonly && !options?.allowViewerWrite ? new Response(null, { status: 403 }) : { ...identity, ownerId: request.headers.get("x-okri-workspace-id") ?? identity.ownerId },

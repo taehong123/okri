@@ -92,6 +92,7 @@ function Iterations({ items, workspaceId, readOnly, today, onNotice, selected, p
   const completed = useMemo(() => dailyCompletions(actions.data?.completed ?? [], byId), [actions.data, byId]);
   const scroller = useRef<HTMLDivElement>(null);
   const disclosure = useRef<HTMLButtonElement>(null);
+  const [askForFeedback, setAskForFeedback] = useState(false);
   const focusAfterToggle = useRef(false);
 
   useLayoutEffect(() => {
@@ -139,6 +140,15 @@ function Iterations({ items, workspaceId, readOnly, today, onNotice, selected, p
         if (!next.version) setEnd(today);
       }
       close();
+      if (saved && next.version && Object.keys(saved.days).length) {
+        try {
+          const seen = "okri.iteration.feedback.prompt";
+          if (!localStorage.getItem(seen)) {
+            localStorage.setItem(seen, "1");
+            setAskForFeedback(true);
+          }
+        } catch { /* No persistent storage, skip the optional prompt. */ }
+      }
       onNotice(remove ? t("보드를 삭제했습니다.") : t("저장했습니다."));
     } catch { setProblem(t("저장 결과를 확인할 수 없습니다. 다시 시도해 주세요.")); }
     finally { setBusy(false); }
@@ -164,6 +174,11 @@ function Iterations({ items, workspaceId, readOnly, today, onNotice, selected, p
   const primary = summaryRow && summaryRow.kind !== "manual" ? linked?.rows.find(m => m.itemId === summaryRow.itemId) : undefined;
   const preview = summary && summaryMetric(summary, dates, primary);
   return <section className="iteration" aria-label={t("팀 지표")}>
+    {askForFeedback && <div className="iteration-feedback">
+      <span>{t("다음 행동을 정하는 데 이 표가 도움이 됐나요?")}</span>
+      <button type="button" onClick={() => { setAskForFeedback(false); window.dispatchEvent(new Event("okri:feedback")); }}>{t("의견 남기기")}</button>
+      <button type="button" onClick={() => setAskForFeedback(false)}>{t("닫기")}</button>
+    </div>}
     {summary && preview ? <div className="iter-brief">
       <button ref={disclosure} className="iter-expand" aria-expanded={false} onClick={() => { focusAfterToggle.current = true; go(today); setWidth(7); show(summary.id); }}>
         <ChevronDown size={16}/><span className="sr-only">{t("지표 펼치기")}</span>

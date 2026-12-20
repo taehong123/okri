@@ -1,4 +1,6 @@
 "use client";
+import { GrowthLink, GrowthPreferences, MobileFeedbackLink, trackGrowth } from "./growth-client";
+import { ProductFeedback } from "./product-feedback";
 import DailyReportSettings from "./daily-report-settings";
 import { DailyWorkspace } from "./daily-iteration";
 /* eslint-disable @next/next/no-img-element */
@@ -986,6 +988,7 @@ function WorkspaceApp() {
   const [integrationStatusError, setIntegrationStatusError] = useState(false);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
   const [setupOpen, setSetupOpen] = useState(false);
+  const [pilotEntry, setPilotEntry] = useState(false);
   const setupHandledAccount = useRef<string | null>(null);
   const [authState, setAuthState] = useState<AuthState>({ status: "loading", user: null, reason: null });
   const [workspaceDataState, setWorkspaceDataState] = useState<"loading" | "ready" | "error">("loading");
@@ -1057,7 +1060,11 @@ function WorkspaceApp() {
       }
       setAuthState({ status: "authenticated", user: data.user, reason: null });
       setWorkspaceDataState("ready");
-      if (fresh) setFreshWorkspaceDataReady(true);
+      if (fresh) {
+        setPilotEntry(new URLSearchParams(window.location.search).get("pilot") === "1");
+        setFreshWorkspaceDataReady(true);
+        trackGrowth("workspace_open");
+      }
     };
 
     const cachedData = workspaceDataAttempt === 0 ? readCachedBootstrap(path) : null;
@@ -1577,17 +1584,17 @@ function WorkspaceApp() {
   useEffect(() => {
     const user = authState.user;
     if (!freshWorkspaceDataReady || !user || setupHandledAccount.current === user.id) return;
-    if (user.onboarding?.status !== "active" || !canAutoOpenSetup(window.location.search, window.location.hash)) return;
+    if (pilotEntry || user.onboarding?.status !== "active" || !canAutoOpenSetup(window.location.search, window.location.hash)) return;
     setupHandledAccount.current = user.id;
     const timer = window.setTimeout(() => setSetupOpen(true), 0);
     return () => window.clearTimeout(timer);
-  }, [authState.user, freshWorkspaceDataReady]);
+  }, [authState.user, freshWorkspaceDataReady, pilotEntry]);
 
   useEffect(() => {
     if (authState.user?.onboarding) return;
     if (!freshWorkspaceDataReady || !currentWorkspace || currentWorkspace.role !== "owner" || hasActiveObjective) return;
     const navigationParams = new URLSearchParams(window.location.search);
-    if (navigationParams.has("view") || navigationParams.has("project") || navigationParams.has("ticket") || navigationParams.has("task")) return;
+    if (navigationParams.has("pilot") || navigationParams.has("view") || navigationParams.has("project") || navigationParams.has("ticket") || navigationParams.has("task")) return;
     if (assistantAutoHandledWorkspaceRef.current === currentWorkspace.id) return;
     assistantAutoHandledWorkspaceRef.current = currentWorkspace.id;
     const cycle = selectedOkrCycle;
@@ -2465,6 +2472,10 @@ function WorkspaceApp() {
           <button className={`nav-item ${mobileMenuOpen ? "active" : ""}`} aria-label={t("더보기")} title={t("더보기")} onClick={() => setMobileMenuOpen(true)}><Menu size={16} /><span>{t("더보기")}</span></button>
         </nav>
         <div className="sidebar-bottom">
+          {freshWorkspaceDataReady && authState.user && <>
+            <ProductFeedback key={authState.user.id} pilot={pilotEntry} onPilotClose={() => setPilotEntry(false)} />
+            <GrowthLink />
+          </>}
           <button className="nav-item" onClick={() => setIntegrationOpen(true)}><Link2 size={16} /><span>{t("AI 연결")}</span></button>
           <button className={`nav-item ${activeView === "integrations" && !selectedProject && !selectedTicket && !selectedTask ? "active" : ""}`} aria-current={activeView === "integrations" && !selectedProject && !selectedTicket && !selectedTask ? "page" : undefined} onClick={() => navigateView("integrations")}><Plug size={16} /><span>{t("개인 앱 연동")}</span></button>
           <button className={`nav-item ${activeView === "billing" && !selectedProject && !selectedTicket && !selectedTask ? "active" : ""}`} aria-current={activeView === "billing" && !selectedProject && !selectedTicket && !selectedTask ? "page" : undefined} onClick={() => navigateView("billing")}><CreditCard size={16} /><span>{t("요금제 및 결제")}</span></button>
@@ -2477,6 +2488,7 @@ function WorkspaceApp() {
           {(requestClose) => <aside className="mobile-menu-sheet">
             <header><div><b>{currentWorkspace?.name || t("개인 워크스페이스")}</b><small>{currentWorkspace?.personal ? t("개인 워크스페이스") : t("팀 워크스페이스")}</small></div><span className="mobile-menu-header-actions"><button className="icon-button" onClick={() => openWorkspaceSettings("general")} aria-label={t("워크스페이스 설정")}><Settings size={17} /></button><button className="icon-button" onClick={() => requestClose("close-button")} aria-label={t("닫기")}><X size={17} /></button></span></header>
             <div className="mobile-menu-list">
+              {freshWorkspaceDataReady && <><MobileFeedbackLink close={() => setMobileMenuOpen(false)} /><GrowthLink /></>}
               {mobileMoreItems.map((entry) => { const Icon = entry.icon; return <button key={entry.id} onClick={() => { navigateView(entry.id); setMobileMenuOpen(false); }}><Icon size={16} /><span>{entry.label}</span><ChevronRight size={14} /></button>; })}
               <button onClick={() => { setMobileMenuOpen(false); setIntegrationOpen(true); }}><Link2 size={16} /><span>{t("AI 연결")}</span><ChevronRight size={14} /></button>
               <button onClick={() => { setMobileMenuOpen(false); navigateView("integrations"); }}><Plug size={16} /><span>{t("개인 앱 연동")}</span><ChevronRight size={14} /></button>
@@ -2512,7 +2524,7 @@ function WorkspaceApp() {
         </header>
         <div className="page-body">
           {languageRecovery}
-          {!setupOpen && authState.user?.onboarding?.status !== "active" && <MarketingConsentPrompt
+          {!setupOpen && !pilotEntry && authState.user?.onboarding?.status !== "active" && <MarketingConsentPrompt
             key={authState.user?.id ?? ""}
             userId={authState.user?.id ?? ""}
             onNotice={(message) => showNotice(message, "error")}
@@ -6600,7 +6612,7 @@ function WorkspaceSettingsPanel({ currentWorkspace, scheduledWorkspaces, teamDat
 function PropertyPanel({ user, displayName, themeMode, onThemeModeChange, onClose, onSignOut }: { user: AuthUser | null; displayName: string; themeMode: ThemeMode; onThemeModeChange: (mode: ThemeMode) => void; onClose: () => void; onSignOut: () => void }) {
   const language = useLanguage();
   const [languageDirty, setLanguageDirty] = useState(false);
-  return <OverlayDialog title={t("내 설정")} variant="drawer" dirty={languageDirty} onRequestClose={() => { if (user && language.preferences) void applyAccountLanguage(user.id, language.preferences, { commit: true }); onClose(); }}>{(requestClose) => <aside className="property-panel"><header><div><h2>{t("내 설정")}</h2><p>{t("내 계정과 화면 설정")}</p></div><button className="icon-button" onClick={() => requestClose("close-button")} aria-label={t("내 설정 닫기")} title={t("내 설정 닫기")}><X size={17} /></button></header><section className="settings-section"><h3>{t("내 계정")}</h3><div className="settings-account-card"><span className="avatar">{displayName.slice(0, 1).toLocaleUpperCase()}</span><div><b>{displayName}</b><small>{user?.email || t("로그인 계정")}</small></div></div></section><section className="settings-section appearance-settings"><h3>{t("테마")}</h3><ThemePicker value={themeMode} onChange={onThemeModeChange} /><p>{t("선택한 테마는 이 브라우저에 저장됩니다.")}</p></section>{user && <LanguageSettings userId={user.id} onDirtyChange={setLanguageDirty} />}<MarketingConsentSettings /><section className="settings-account-actions"><button onClick={onSignOut}><LogOut size={13} />{t("Google 계정 로그아웃")}</button></section></aside>}</OverlayDialog>;
+  return <OverlayDialog title={t("내 설정")} variant="drawer" dirty={languageDirty} onRequestClose={() => { if (user && language.preferences) void applyAccountLanguage(user.id, language.preferences, { commit: true }); onClose(); }}>{(requestClose) => <aside className="property-panel"><header><div><h2>{t("내 설정")}</h2><p>{t("내 계정과 화면 설정")}</p></div><button className="icon-button" onClick={() => requestClose("close-button")} aria-label={t("내 설정 닫기")} title={t("내 설정 닫기")}><X size={17} /></button></header><section className="settings-section"><h3>{t("내 계정")}</h3><div className="settings-account-card"><span className="avatar">{displayName.slice(0, 1).toLocaleUpperCase()}</span><div><b>{displayName}</b><small>{user?.email || t("로그인 계정")}</small></div></div></section><section className="settings-section appearance-settings"><h3>{t("테마")}</h3><ThemePicker value={themeMode} onChange={onThemeModeChange} /><p>{t("선택한 테마는 이 브라우저에 저장됩니다.")}</p></section>{user && <LanguageSettings userId={user.id} onDirtyChange={setLanguageDirty} />}<GrowthPreferences /><MarketingConsentSettings /><section className="settings-account-actions"><button onClick={onSignOut}><LogOut size={13} />{t("Google 계정 로그아웃")}</button></section></aside>}</OverlayDialog>;
 }
 
 

@@ -10,6 +10,7 @@ import {
   type TeamRole,
 } from "@/lib/pace-data";
 import { BillingLimitError } from "@/lib/billing";
+import { recordBusiness } from "@/lib/growth-events";
 
 export async function GET(request: Request) {
   const authorization = await authorizeRequest(request);
@@ -38,6 +39,7 @@ export async function POST(request: Request) {
     const role = asAssignableRole(payload.role);
     if (!role) return Response.json({ error: "supported role is required" }, { status: 400 });
     const result = await inviteTeamMember(authorization.ownerId, authorization.userId, email, role, displayName);
+    await recordBusiness(request, authorization, "invite_created");
     return Response.json(result, { status: 201 });
   } catch (error) {
     return routeError(error);

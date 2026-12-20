@@ -1,4 +1,5 @@
 import { env } from "cloudflare:workers";
+import { recordBusiness } from "@/lib/growth-events";
 import { authorizeRequest } from "@/lib/pace-data";
 import {
   deleteIterationBoard, iterationCompletions, IterationError, iterationSummary, listIterationBoards,
@@ -44,7 +45,9 @@ async function handle(request: Request) {
     if (body.byteLength > MAX_ITERATION_BYTES) return json({ code: "iteration_too_large" }, 413);
     const input = JSON.parse(new TextDecoder().decode(body));
     if (request.method === "PUT") {
-      return json({ board: await saveIterationBoard(env.DB, auth.ownerId, input) });
+      const board = await saveIterationBoard(env.DB, auth.ownerId, input);
+      await recordBusiness(request, auth, "board_saved");
+      return json({ board });
     }
     await deleteIterationBoard(env.DB, auth.ownerId, input);
     return json({ ok: true });

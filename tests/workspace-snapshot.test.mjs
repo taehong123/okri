@@ -58,6 +58,7 @@ test('item refresh returns the complete authorized workspace and filters stay sc
   const {db,api}=fixture();
   try{
     const route=load(read('app/api/items/route.ts'),{
+      '@/lib/growth-events':{recordBusiness:async()=>{}},
       'cloudflare:workers':{env:{}},
       '@/lib/pace-data':{...api,ITEM_CADENCES:['weekly'],ITEM_KINDS:['objective','key_result','initiative','project','task','ticket'],ITEM_PRIORITIES:['medium'],ITEM_STATUSES:['todo','in_progress','archived'],authorizeRequest:async()=>({ownerId:'workspace-1',userId:'user-1'}),ensureWorkspace:async()=>{},getItemCreatorMap:async()=>({}),serializeItem:item=>item},
       '@/lib/billing':{BillingLimitError:class extends Error{}},
