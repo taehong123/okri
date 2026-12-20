@@ -1,5 +1,8 @@
 import type { Catalog } from "./en";
 const messages = {
+  "다음 행동을 정하는 데 이 표가 도움이 됐나요?": "¿Te ayudó la tabla a decidir qué hacer a continuación?",
+  "의견 남기기": "Dar tu opinión",
+  "OKRI 제품 의견과 파일럿 신청은 웹의 ‘의견 보내기’에서 접수합니다. 답변은 본인의 ‘내역’에서 확인하세요. Slack에는 게시되지 않습니다.": "Envía comentarios sobre OKRI o solicita participar en el piloto desde la web. Consulta las respuestas en tu historial. No se publica nada en Slack.",
   "웹의 데일리 → 지표 연결에서 수치와 액션을 함께 보세요. 지표는 선택 사항입니다. 저장해도 개인 데일리가 제출되거나 Slack에 게시되지 않습니다.": "En Diario → Vincular métrica de la web puedes ver acciones y resultados juntos. Las métricas son opcionales. Guardar una métrica no envía tu informe diario ni publica en Slack.",
   "모바일 1.2.0 후보는 우선순위·기한 정렬, 전체 마감 범위 간트, KR 실적·추세·원장 조회를 지원합니다. 측정 설정·원장 정정은 웹·MCP에서 합니다. 설치한 앱에는 스토어 업데이트가 필요하며 후보 준비가 공개 배포 완료를 뜻하지 않습니다.": "La versión candidata móvil 1.2.0 permite ordenar por prioridad y fecha límite, ver todo el rango de fechas en Gantt y consultar el rendimiento, las tendencias y el registro de KR. La configuración y las correcciones se realizan en la web o MCP. Las aplicaciones instaladas requieren una actualización de la tienda; preparar una versión candidata no significa publicarla.",
   "외부 MCP에서 get_workspace_invite_link로 현재 워크스페이스의 유효한 공동 초대링크만 조회합니다. 없으면 없다고 반환하며 조회·생성 모두 메일을 보내지 않습니다. create_workspace_invite_link는 관리자만 실행하고 기본 가입 역할은 일반 멤버입니다. Slack AI에는 초대링크 관리 도구를 제공하지 않습니다.": "MCP externo consulta solo el enlace de invitación compartido vigente del espacio actual mediante get_workspace_invite_link. Si no existe, lo indica. Consultar o crear no envía correo. Solo administradores pueden usar create_workspace_invite_link; el rol predeterminado es Miembro. Slack AI no ofrece estas herramientas.",

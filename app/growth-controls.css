@@ -1,0 +1,19 @@
+.usage-controls, .usage-controls label, .usage-controls a, .growth-link, .landing-utility, .landing-pilot {
+  display: inline-flex; align-items: center; gap: var(--space-2); flex-wrap: wrap;
+  min-width: 0; overflow-wrap: anywhere; font-family: var(--font-ui); line-height: 1.5;
+}
+.usage-controls, .usage-controls a, .growth-link { font-size: var(--type-meta); color: var(--text-secondary); }
+.usage-controls, .landing-utility { column-gap: var(--space-4); row-gap: 0; }
+.usage-controls :is(a,label), .growth-link { cursor: pointer; min-height: 2.75rem; text-underline-offset: .25rem; }
+.usage-controls input[type="checkbox"] { width: 1rem; height: 1rem; margin: 0; accent-color: var(--text-primary); }
+.growth-link { padding-inline: var(--space-3); }
+.usage-controls a:hover, .growth-link:hover { color: var(--text-primary); text-decoration: underline; }
+.landing-utility { justify-content: space-between; }
+.landing-pilot, .landing-pilot-note {
+  color: var(--text-primary); font-size: var(--type-ui); font-weight: 600; line-height: 1.6;
+  min-height: 2.75rem; margin: 0; padding: var(--space-2) var(--space-3); justify-content: center;
+}
+.landing-pilot { text-decoration: none; border: 1px solid var(--border-control); border-radius: var(--radius-control); }
+.landing-pilot small { font-size: var(--type-meta); color: var(--text-secondary); font-weight: 400; }
+.landing-pilot:hover { background: var(--bg-hover); }
+.landing-pilot:focus-visible, .usage-controls :focus-visible, .growth-link:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: .125rem; }

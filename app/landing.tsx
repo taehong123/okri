@@ -7,6 +7,7 @@ import { BrandLogo } from "./brand-logo";
 import { LandingExample } from "./landing-examples";
 import { getGuideCopy } from "@/lib/guide-copy";
 import "./landing.css";
+import { GrowthPreferences, trackGrowth } from "./growth-client";
 import { chooseGuestLanguage, t, useLanguage } from "@/lib/client-language";
 
 const HEALTHCARE_OKR_SOURCE = "https://www.whatmatters.com/faqs/okr-examples-and-how-to-write-them";
@@ -21,6 +22,11 @@ export function LandingScreen({ reason, onSignIn }: { reason: string | null; onS
   const signingInRef = useRef(false);
   const scrollFrame = useRef<number | null>(null);
   const unavailable = reason === "missing_config";
+  const [pilot, setPilot] = useState(false);
+  useEffect(() => {
+    setPilot(new URLSearchParams(location.search).get("pilot") === "1");
+    trackGrowth("landing_view");
+  }, []);
 
   useEffect(() => {
     const node = viewport.current;
@@ -73,6 +79,7 @@ export function LandingScreen({ reason, onSignIn }: { reason: string | null; onS
     if (signingInRef.current || unavailable) return;
     signingInRef.current = true;
     setSigningIn(true);
+    trackGrowth("login_start");
     try { onSignIn(); } catch { signingInRef.current = false; setSigningIn(false); }
   }
 
@@ -146,6 +153,8 @@ export function LandingScreen({ reason, onSignIn }: { reason: string | null; onS
         </section>
 
         <section className="landing-auth" aria-label={copy.login}>
+          {pilot ? <p className="landing-pilot-note">영업팀 파일럿 신청 · 로그인하면 신청서가 열립니다.</p>
+            : <a className="landing-pilot" href="/pilot" lang="ko"><span>영업회의 예시 체험하기</span><small>로그인 없이 45초</small><ArrowRight size={16} aria-hidden="true" /></a>}
           <button type="button" className="primary-action landing-login-button" aria-describedby="landing-login-note" disabled={signingIn || unavailable} aria-busy={signingIn} onClick={signIn}>
             {signingIn ? <LoaderCircle className="spin" size={18} aria-hidden="true" /> : <LogIn size={18} aria-hidden="true" />}
             <span>{signingIn ? copy.loggingIn : copy.login}</span>
@@ -153,7 +162,7 @@ export function LandingScreen({ reason, onSignIn }: { reason: string | null; onS
           <div className="landing-login-meta">
             <p id="landing-login-note">{copy.loginNote}</p>
           </div>
-          <a className="landing-guide-link" href="/guide">{getGuideCopy(language).guideLink}<ArrowUpRight size={16} aria-hidden="true" /></a>
+          <div className="landing-utility"><a className="landing-guide-link" href="/guide">{getGuideCopy(language).guideLink}<ArrowUpRight size={16} aria-hidden="true" /></a><GrowthPreferences /></div>
           {(reason === "failed" || unavailable) && <p className="landing-auth-error" role="alert">{unavailable ? copy.unavailable : copy.loginError}</p>}
         </section>
       </div>

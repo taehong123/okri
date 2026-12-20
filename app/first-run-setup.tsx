@@ -6,6 +6,7 @@ import { OverlayDialog } from "./overlay-dialog";
 import { displayDate, t, useLanguage } from "@/lib/client-language";
 import { initialOnboarding, setupGoalErrors, setupSteps, type OnboardingState, type SetupDraft, type SetupStep } from "@/lib/onboarding";
 import "./first-run-setup.css";
+import { trackGrowth } from "./growth-client";
 
 type Workspace = { id: string; name: string; kind: "personal" | "team"; role: string; scheduledDeletionAt: string | null };
 type Destination = "okr" | "work" | "projects" | "routines" | "scrum" | "members" | "integrations";
@@ -27,6 +28,8 @@ export function FirstRunSetup({ initial, workspaces, onState, onClose, onFinish 
     return value;
   });
   const [step, setStep] = useState<SetupStep>(initial?.step ?? "purpose");
+  useEffect(() => { trackGrowth("onboarding_started"); }, []);
+  useEffect(() => { trackGrowth(`setup_${step}`); }, [step]);
   const [selection, setSelection] = useState(initial?.draft.workspaceChoiceId ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -139,6 +142,7 @@ export function FirstRunSetup({ initial, workspaces, onState, onClose, onFinish 
     if (working.current) return;
     const saved = await act({ action: "complete" });
     if (!saved) return;
+    trackGrowth("onboarding_complete");
     setBusy(true);
     try { await onFinish(saved, destination); }
     catch { setError(t("화면을 열지 못했습니다. 다시 눌러 주세요. 저장한 내용은 유지됩니다.")); }

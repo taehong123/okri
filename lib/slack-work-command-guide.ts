@@ -16,6 +16,7 @@ export const SLACK_INVITE_LINK_GUIDE = "외부 MCP에서 get_workspace_invite_li
 export const SLACK_DAILY_REPORT_GUIDE = "보고 스레드는 웹·외부 MCP에서 설정합니다. Project 아래 Task와 담당자를 모으며, 지정 시각·전원 작성 또는 마감·수동 요청을 선택합니다. 저장한 지침은 MCP 초안 작성 시 다시 읽고, 공유 전 지정한 팀장의 Slack DM 승인을 받습니다. Slack AI에는 보고 설정 도구를 제공하지 않습니다.";
 
 export const SLACK_DAILY_ITERATION_GUIDE = "웹의 데일리 → 지표 연결에서 수치와 액션을 함께 보세요. 지표는 선택 사항입니다. 저장해도 개인 데일리가 제출되거나 Slack에 게시되지 않습니다.";
+export const SLACK_FEEDBACK_GUIDE = "OKRI 제품 의견과 파일럿 신청은 웹의 ‘의견 보내기’에서 접수합니다. 답변은 본인의 ‘내역’에서 확인하세요. Slack에는 게시되지 않습니다.";
 
 export const SLACK_WORK_GUIDE_GROUPS: readonly SlackWorkGuideGroup[] = [
   {label: "티켓 포트 대화",description: "고객 메시지가 오면 API는 담당자·포트만 배정합니다. 분석과 후속 대화는 같은 포트가 맡습니다. 배정된 활성 담당자의 검증된 Slack 댓글만 즉시 저장하고 전달합니다. 작업 중에도 약 3초 간격으로 추가 내용을 확인하며, 다음 답변은 기존 Codex 대화를 재개합니다. 포트 답변을 같은 스레드에 그대로 표시하고 꼭 필요한 개발·고객 발신 승인만 별도로 받습니다.",entries: [{command: "!티켓관리",label: "티켓 상태·배정 확인"}]},
@@ -68,6 +69,7 @@ export function slackWorkGuideText(t: GuideTranslator) {
     t(SLACK_TICKET_CLASSIFICATION_GUIDE),
     t(SLACK_DAILY_REPORT_GUIDE),
     t(SLACK_DAILY_ITERATION_GUIDE),
+    t(SLACK_FEEDBACK_GUIDE),
     t(SLACK_MOBILE_GUIDE),
     t(SLACK_INVITE_LINK_GUIDE),
   ];
@@ -93,6 +95,7 @@ export function slackWorkGuideBlocks(t: GuideTranslator) {
     },
     {type:"section",text:{type:"mrkdwn",text:t(SLACK_DAILY_REPORT_GUIDE)}},
     {type:"section",text:{type:"mrkdwn",text:t(SLACK_DAILY_ITERATION_GUIDE)}},
+    {type:"section",text:{type:"mrkdwn",text:t(SLACK_FEEDBACK_GUIDE)}},
     {type:"section",text:{type:"mrkdwn",text:t(SLACK_INVITE_LINK_GUIDE)}},
     ...SLACK_WORK_GUIDE_GROUPS.map((group) => ({
       type: "section",

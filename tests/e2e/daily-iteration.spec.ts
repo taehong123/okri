@@ -126,6 +126,12 @@ test("create a board, compare dated KR data and persist a zero, action, task and
   await editor.getByLabel("관찰과 다음 액션").fill("내일 전환율 확인");
   await editor.getByRole("button", { name: "저장", exact: true }).click();
   await expect(editor).toHaveCount(0);
+  const prompt = page.getByRole("button", { name: "의견 남기기" });
+  await expect(prompt).toBeVisible();
+  await prompt.click();
+  await expect(page.locator(".feedback-dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(prompt).toHaveCount(0);
   const manual = state.board!.rows[1];
   expect(manual).toMatchObject({ kind: "manual", direction: "decrease", unit: "건" });
   expect(state.board!.days[today]).toEqual({ action, note: "내일 전환율 확인", taskIds: ["task-1"], values: { [manual.id]: 0 } });

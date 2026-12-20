@@ -1,4 +1,5 @@
 import { env } from "cloudflare:workers";
+import { recordBusiness } from "@/lib/growth-events";
 import {
   ITEM_CADENCES,
   ITEM_KINDS,
@@ -92,6 +93,7 @@ export async function POST(request: Request) {
         createdByUserId: authorization.userId,
       });
       const assignments = await getItemAssignmentMap(authorization.ownerId, created.map((item) => item.id));
+      if (created.length) await recordBusiness(request, authorization, "item_created");
       return Response.json({ items: created.map((item) => serializeItem(item, {}, assignments[item.id] ?? [], authorization.displayName ?? "")) }, { status: 201 });
     }
     const title = typeof payload.title === "string" ? payload.title.trim() : "";
@@ -143,6 +145,7 @@ export async function POST(request: Request) {
       createdByUserId: authorization.userId,
     });
     await saveAssignments(authorization.ownerId, item.id, item.kind as ItemKind, payload, authorization.userId);
+    await recordBusiness(request, authorization, "item_created");
     const assignments = await getItemAssignmentMap(authorization.ownerId, [item.id]);
     return Response.json({ item: serializeItem(item, {}, assignments[item.id] ?? [], authorization.displayName ?? "") }, { status: 201 });
   } catch (error) {

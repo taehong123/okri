@@ -239,8 +239,8 @@ test("delivery queues resume each minute without accelerating existing maintenan
   for (const minute of [0, 1, 14, 15]) {
     calls.length = 0;
     const pending = [];
-    worker.scheduled({ scheduledTime: Date.UTC(2026, 8, 5, 1, minute) }, { DB: {} }, { waitUntil: (job) => pending.push(job) });
+    worker.scheduled({ scheduledTime: Date.UTC(2026, 8, 5, 1, minute) }, { DB: {prepare: () => ({bind: () => ({run: async () => { calls.push("retention"); }})})} }, { waitUntil: (job) => pending.push(job) });
     await Promise.all(pending);
-    assert.deepEqual(calls.sort(), (minute % 15 === 0 ? ["tickets","notifications","android","deliveries", "changes", "manual", "digest", "reports", "kr", "backups", "management", "reminders", "billing","contributions","metric_rollups"] : ["tickets","notifications","android","deliveries", "changes", "manual", "digest", "reports"]).sort());
+    assert.deepEqual(calls.sort(), (minute % 15 === 0 ? [...(minute === 0 ? ["retention"] : []),"tickets","notifications","android","deliveries", "changes", "manual", "digest", "reports", "kr", "backups", "management", "reminders", "billing","contributions","metric_rollups"] : ["tickets","notifications","android","deliveries", "changes", "manual", "digest", "reports"]).sort());
   }
 });

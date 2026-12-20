@@ -1,0 +1,129 @@
+.pilot {
+  max-width: 48rem;
+  margin-inline: auto;
+  padding: var(--space-4) var(--space-8) var(--space-8);
+  color: var(--text-primary);
+  background: var(--bg-page);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.pilot :is(h1, h2, p) { margin: 0; }
+.pilot-header, .pilot-header > *, .pilot-comparison, .pilot-controls, .pilot-comparison p {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.pilot-header, .pilot-comparison { justify-content: space-between; }
+.pilot-header, .pilot .pilot-note, .pilot-controls, .pilot-comparison p {
+  font-size: var(--type-label);
+  color: var(--text-secondary);
+}
+.pilot-header a { min-height: 2.75rem; border-radius: var(--radius-control); }
+.pilot-header a:hover { background: var(--bg-hover); }
+.pilot-header > span { flex-wrap: nowrap; }
+.pilot-intro { padding-block: var(--space-8) var(--space-6); }
+.pilot h1, .pilot h2 { text-wrap: balance; font-weight: 650; }
+.pilot h1 { font-size: var(--type-page); }
+.pilot h2 { font-size: var(--type-section); line-height: 1.5; }
+.pilot-intro p, .pilot-offer p { margin-top: var(--space-2); }
+.pilot-scroll {
+  margin-top: var(--space-3);
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  border-block: 1px solid var(--border-default);
+}
+.pilot-scroll:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.pilot table {
+  border-spacing: 0;
+  width: 100%;
+  min-width: 17rem;
+  table-layout: fixed;
+  font-size: var(--type-ui);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+}
+.pilot :is(th, td) {
+  padding: var(--space-2) var(--space-3);
+  text-align: end;
+  font-weight: 400;
+  border-inline-end: 1px solid var(--line);
+}
+.pilot tr > :first-child { text-align: start; }
+.pilot tr > :last-child { border-inline-end: 0; }
+.pilot tbody :is(td, th) { border-top: 1px solid var(--line); }
+.pilot thead th, .pilot .pilot-goal > * { background: var(--bg-subtle); }
+.pilot thead th { font-size: var(--type-label); color: var(--text-secondary); }
+.pilot th[data-base="true"] { box-shadow: inset 0 -2px var(--focus-ring); color: var(--text-primary); }
+.pilot .pilot-goal > * { font-weight: 600; }
+.pilot .pilot-action { font-size: var(--type-label); }
+.pilot .pilot-note { margin-top: var(--space-2); }
+.pilot-comparison { margin-top: var(--space-3); gap: var(--space-2) var(--space-4); }
+.pilot-comparison p { gap: var(--space-1) var(--space-3); font-variant-numeric: tabular-nums; }
+.pilot-comparison strong { color: var(--text-primary); font-weight: 600; }
+.pilot-comparison .pilot-up { color: var(--success-fg); }
+.pilot-comparison .pilot-down { color: var(--danger-fg); }
+.pilot-controls button, .pilot-choices button, .pilot-offer a {
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+  max-width: 100%;
+  padding: var(--space-2) var(--space-3);
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 500;
+  line-height: 1.5;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+  text-decoration: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.pilot-controls button, .pilot-choices button {
+  background: var(--button-secondary-bg);
+  color: var(--button-secondary-fg);
+  border: 1px solid var(--border-control);
+}
+.pilot :is(.pilot-controls, .pilot-choices) button:hover {
+  background: var(--button-secondary-hover-bg);
+  color: var(--button-secondary-hover-fg);
+}
+.pilot :is(.pilot-controls, .pilot-choices) button:active {
+  background: var(--button-secondary-active-bg);
+  color: var(--button-secondary-active-fg);
+}
+.pilot :is(.pilot-controls, .pilot-choices) button[aria-pressed="true"] {
+  background: var(--selected-bg);
+  color: var(--selected-fg);
+  box-shadow: inset 0 -2px var(--selected-fg);
+  border-color: var(--selected-fg);
+}
+.pilot-decision, .pilot-offer, .pilot > footer {
+  margin-top: var(--space-6);
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--line);
+}
+.pilot-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+.pilot-choices button { justify-content: space-between; text-align: start; font-size: var(--type-ui); }
+.pilot-plan { padding-inline-start: var(--space-3); margin-top: var(--space-4); border-inline-start: 2px solid var(--kr-rail); }
+.pilot-plan strong { font-weight: 600; font-size: var(--type-label); }
+.pilot-plan p { margin-top: var(--space-1); }
+.pilot-offer { border-color: var(--text-primary); }
+.pilot-offer h2 { font-size: var(--type-lead); }
+.pilot-offer .primary-action { margin-top: var(--space-4); padding-inline: var(--space-4); font-weight: 600; }
+.pilot > footer { padding-top: var(--space-4); }
+
+@media (max-width: 980px) {
+  .pilot { padding-inline: var(--space-4); }
+  .pilot-intro { padding-block-start: var(--space-6); }
+}
+@media (max-width: 30rem) {
+  .pilot :is(th, td) { padding-inline: var(--space-1); }
+  .pilot-offer .primary-action { width: 100%; }
+}

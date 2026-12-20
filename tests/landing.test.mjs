@@ -20,7 +20,7 @@ const translations = compile("lib/landing-copy.ts");
 const themes = compile("lib/themes.ts");
 const brandLogo = compile("app/brand-logo.tsx", { "@/lib/brand-artwork": compile("lib/brand-artwork.ts") });
 const examples = compile("app/landing-examples.tsx");
-const { LandingScreen } = compile("app/landing.tsx", { "@/lib/landing-copy": translations, "@/lib/guide-copy": compile("lib/guide-copy.ts"), "./landing-examples": examples, "./brand-logo": brandLogo });
+const { LandingScreen } = compile("app/landing.tsx", { "./growth-client": compile("app/growth-client.tsx", { "@/lib/growth-channels": compile("lib/growth-channels.ts") }), "@/lib/landing-copy": translations, "@/lib/guide-copy": compile("lib/guide-copy.ts"), "./landing-examples": examples, "./brand-logo": brandLogo });
 const { getLandingCopy, landingLanguages, resolveLandingLanguage } = translations;
 const landingCopy = Object.fromEntries(await Promise.all(landingLanguages.map(async ({ id }) => [id, getLandingCopy(await serverLanguage.serverTranslator(id), id)])));
 

@@ -1,5 +1,19 @@
 # Native parity ledger
 
+## 2026-12-20 · Sales pilot, product feedback and usage statistics
+
+- Web only. The Korean /pilot demo uses fictional sales activity and local
+  choices. It creates no workspace data and posts nothing to Slack. The
+  /?pilot=1 link opens an application after sign-in. Submission is explicit.
+- Send feedback lives in the web sidebar and the mobile web More menu. Each
+  sender can check replies, resolve a request or reopen it. The operator inbox
+  and usage report at /growth require OKRI operator access.
+- The landing page, pilot and personal settings offer a browser-specific
+  usage statistics preference. No native telemetry or feedback UI ships in
+  this change. The mobile v1 contract and installed apps are unchanged.
+- Slack and external MCP can explain the web flow through the manual. They
+  cannot submit a pilot request, read a user's feedback or send replies.
+
 ## 2026-12-17 · Daily iterations
 
 - Web only. Daily → Link metric previews seven days of KR or Project data or
