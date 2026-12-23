@@ -1,7 +1,7 @@
 import { channels } from "./growth-channels";
 export { channels };
-export const guestEvents = ["landing_view", "pilot_view", "demo_complete", "pilot_cta", "login_start"];
-export const memberEvents = ["workspace_open", "onboarding_started", "onboarding_complete",
+export const guestEvents = ["landing_view", "pilot_view", "meeting_view", "meeting_preview", "meeting_start", "demo_complete", "pilot_cta", "login_start"];
+export const memberEvents = ["workspace_open", "quick_task", "quick_ai", "mcp_open", "mcp_start", "onboarding_started", "onboarding_complete",
   "setup_purpose", "setup_workspace", "setup_goal", "setup_results", "setup_approach", "setup_review", "setup_tour"];
 type BusinessEvent = "board_saved" | "daily_submitted" | "item_created" | "member_joined" | "invite_created" | "pilot_requested" | "feedback_sent";
 

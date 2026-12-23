@@ -214,3 +214,20 @@ test("setup mount tolerates out-of-order delivery without crediting an old step 
     { event: "setup_results", count: 1 },
   ]);
 });
+
+test("meeting trial, signup and first workspace creation stay separate from AI requests",()=>{
+  const history = [hit("meeting_view",30,"a"),hit("meeting_preview",29,"a"),hit("meeting_start",28,"a"),
+    hit("landing_view",27,"a"),hit("login_start",26,"a"),hit("workspace_open",25,"a","u"),
+    hit("quick_task",24,"a","u",{workspace_id:"team"}),hit("item_created",23,"a","u",{workspace_id:"other"})];
+  let r = growthReport(history,7,now);
+  assert.deepEqual(counts(r.meeting),[1,1,1]);
+  assert.equal(r.free.preview,1);
+  assert.equal(r.free.taskSaved,0);
+  assert.equal(r.free.task,1);
+  assert.equal(r.visitors,1);
+  history.push(hit("item_created",20,"a","u",{workspace_id:"team"}));
+  r = growthReport(history,7,now);
+  assert.equal(r.free.taskSaved,1);
+  assert.equal(r.free.authenticated,0);
+  assert.deepEqual(counts(r.funnel),[1,1,1,1,0]);
+});

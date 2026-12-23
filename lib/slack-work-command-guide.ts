@@ -16,6 +16,7 @@ export const SLACK_INVITE_LINK_GUIDE = "외부 MCP에서 get_workspace_invite_li
 export const SLACK_DAILY_REPORT_GUIDE = "보고 스레드는 웹·외부 MCP에서 설정합니다. Project 아래 Task와 담당자를 모으며, 지정 시각·전원 작성 또는 마감·수동 요청을 선택합니다. 저장한 지침은 MCP 초안 작성 시 다시 읽고, 공유 전 지정한 팀장의 Slack DM 승인을 받습니다. Slack AI에는 보고 설정 도구를 제공하지 않습니다.";
 
 export const SLACK_DAILY_ITERATION_GUIDE = "웹의 데일리 → 지표 연결에서 수치와 액션을 함께 보세요. 지표는 선택 사항입니다. 저장해도 개인 데일리가 제출되거나 Slack에 게시되지 않습니다.";
+export const SLACK_MEETING_GUIDE = "웹에서 okri.ai/meeting을 열면 로그인 없이 회의록을 할 일로 정리하는 예시를 볼 수 있습니다.";
 export const SLACK_FEEDBACK_GUIDE = "OKRI 제품 의견과 파일럿 신청은 웹의 ‘의견 보내기’에서 접수합니다. 답변은 본인의 ‘내역’에서 확인하세요. Slack에는 게시되지 않습니다.";
 
 export const SLACK_WORK_GUIDE_GROUPS: readonly SlackWorkGuideGroup[] = [
@@ -69,6 +70,7 @@ export function slackWorkGuideText(t: GuideTranslator) {
     t(SLACK_TICKET_CLASSIFICATION_GUIDE),
     t(SLACK_DAILY_REPORT_GUIDE),
     t(SLACK_DAILY_ITERATION_GUIDE),
+    t(SLACK_MEETING_GUIDE),
     t(SLACK_FEEDBACK_GUIDE),
     t(SLACK_MOBILE_GUIDE),
     t(SLACK_INVITE_LINK_GUIDE),
@@ -95,6 +97,7 @@ export function slackWorkGuideBlocks(t: GuideTranslator) {
     },
     {type:"section",text:{type:"mrkdwn",text:t(SLACK_DAILY_REPORT_GUIDE)}},
     {type:"section",text:{type:"mrkdwn",text:t(SLACK_DAILY_ITERATION_GUIDE)}},
+    {type:"section",text:{type:"mrkdwn",text:t(SLACK_MEETING_GUIDE)}},
     {type:"section",text:{type:"mrkdwn",text:t(SLACK_FEEDBACK_GUIDE)}},
     {type:"section",text:{type:"mrkdwn",text:t(SLACK_INVITE_LINK_GUIDE)}},
     ...SLACK_WORK_GUIDE_GROUPS.map((group) => ({

@@ -33,6 +33,7 @@ function fixture(t) {
     PRAGMA foreign_keys=ON;
     CREATE TABLE users(id TEXT PRIMARY KEY, email_normalized TEXT, created_at TEXT);
     CREATE TABLE workspaces(id TEXT PRIMARY KEY);
+    CREATE TABLE integration_tokens(user_id TEXT,workspace_id TEXT,provider TEXT,name TEXT,created_at TEXT,last_used_at TEXT);
     INSERT INTO workspaces VALUES ('team-a'), ('team-b');
     ${growthSchema}
     ${feedbackSchema}
@@ -229,4 +230,22 @@ test("storage and operator endpoint return aggregate counts without user fields,
   assert.equal(sql.prepare("SELECT count(*) n FROM growth_events WHERE workspace_id='team-a'").get().n, 0);
   tick(31 * 86_400_000);
   assert.deepEqual(await storage.loadGrowthEvents(DB, Date.now()), []);
+});
+
+test("AI activity uses only observed users and matching workspaces, never client success events", async t => {
+  const { DB, sql, events, report, growth } = fixture(t);
+  const when = new Date(start - 15000).toISOString();
+  for (const [id, team, provider] of [["regular","team-b","claude"],["internal","team-a","chatgpt"],["unseen","team-a","claude_code"],["regular","team-a","other"]]) {
+    sql.prepare("INSERT INTO integration_tokens VALUES (?,?,?,NULL,?,?)").run(id,team,provider,when,when);
+  }
+  await events.recordEvent(DB, get("regular"), "mcp_open", "regular", "team-a");
+  await events.recordEvent(DB, get("regular"), "mcp_start", "regular", "team-a");
+  assert.equal((await growth.POST(post("mcp_connected", {cookie:cookies("regular")}))).status,400);
+  const check = async () => (await (await report.GET(get("operator"))).json()).free;
+  assert.equal((await check()).authenticated,0);
+  sql.prepare("INSERT INTO integration_tokens VALUES ('regular','team-a','chatgpt',NULL,?,NULL)").run(when);
+  assert.equal((await check()).linked,1);
+  assert.equal((await check()).authenticated,0);
+  sql.prepare("INSERT INTO integration_tokens VALUES ('regular','team-a','claude',NULL,?,?)").run(when,when);
+  assert.deepEqual(await check(),{preview:0,task:0,taskSaved:0,ai:0,mcpOpen:1,mcpStart:1,linked:1,authenticated:1});
 });

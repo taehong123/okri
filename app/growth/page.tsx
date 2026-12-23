@@ -9,6 +9,7 @@ import { FeedbackInbox } from "../product-feedback";
 import "./report.css";
 
 const names: Record<string,string> = {
+  meeting_view: "회의록 예시 방문", meeting_start: "무료 시작 선택",
   landing_view: "첫 화면·체험 방문", login_start: "로그인 시작", workspace_open: "업무 화면 진입",
   first_work: "첫 업무 저장", return_work: "다른 날 다시 저장",
   pilot_view: "체험 방문", pilot_cta: "신청 버튼 클릭", pilot_requested: "신청 접수",
@@ -43,6 +44,16 @@ function Trends({data}:{data:GrowthReport}) {
       <dl>{[["업무 화면 진입",signals.signedIn],["신규 가입 후 진입",signals.signups],["업무 저장",signals.firstWork],["다른 날 재사용 / 관찰 가능",signals.returned+" / "+signals.returnEligible],["초대 발송 요청",signals.invites],["초대 수락 성공",signals.joined],["제품 의견 작성",signals.feedback]].map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}명</dd></div>)}</dl>
       <p>기존 회원과 바로 접속한 회원도 포함합니다. 업무 저장은 웹에서 업무 생성, 데일리 제출, 지표 보드 저장에 성공한 계정입니다. 오늘 처음 저장한 계정은 재사용 분모에서 제외합니다.</p>
     </section>
+    {data.meeting && <Path title="회의록으로 무료 시작" rows={data.meeting} />}
+    {data.free && <section><h2>빠른 시작과 AI 연결</h2>
+      <dl>{[
+        ["회의록 예시 펼침", data.free.preview], ["첫 설정에서 업무 추가 선택", data.free.task],
+        ["선택 후 같은 공간에 항목 생성", data.free.taskSaved], ["첫 설정에서 AI 연결 선택", data.free.ai],
+        ["AI 연결 화면 열기", data.free.mcpOpen], ["연결 문구 복사·연결 링크 선택", data.free.mcpStart],
+        ["새 AI 연결 발급", data.free.linked], ["AI 연결 인증 사용", data.free.authenticated],
+      ].map(([label,value]) => <div key={label}><dt>{label}</dt><dd>{value}명</dd></div>)}</dl>
+      <p>각 항목은 기간 내 중복을 뺀 계정 수입니다. 로그인 전 예시 방문은 브라우저로 구분합니다. AI 연결 발급과 인증은 웹에서 관측한 계정과 공간의 ChatGPT·Claude 연결 기록을 사용합니다. 인증에는 초기 연결 확인이 포함될 수 있어 업무 저장과 구분합니다.</p>
+    </section>}
     <section><h2>처음 설정에서 멈춘 곳</h2>
       <p>시작 {signals.onboardingStarted}명 · 완료 {signals.onboardingCompleted}명</p>
       {data.onboardingExit.length>0 ? <dl>{data.onboardingExit.map(x=><div key={x.event}><dt>{names[x.event]}</dt><dd>{x.count}명</dd></div>)}</dl> : <p>완료 전 마지막으로 본 단계가 있는 사용자가 없습니다.</p>}
@@ -60,9 +71,10 @@ function Trends({data}:{data:GrowthReport}) {
       <p>이 표는 경로 필터와 관계없이 모든 경로를 비교합니다. 첫 방문 때 확인한 링크 분류를 최대 30일 유지합니다.</p>
     </section>
     <details><summary>모집 링크와 집계 기준</summary>
+      {["community","linkedin","partner","slack"].map(source=><p key={"meeting-"+source}>회의록 · {names[source]} · <a href={"/meeting?utm_source="+source}>https://okri.ai/meeting?utm_source={source}</a></p>)}
       {["partner","community","linkedin","slack"].map(source=><p key={source}>{names[source]} · <a href={"/pilot?utm_source="+source}>https://okri.ai/pilot?utm_source={source}</a></p>)}
       <p>웹 통계를 허용한 방문만 집계합니다. 로그인 전에는 브라우저, 로그인 후에는 계정을 기준으로 중복을 줄입니다. 브라우저 변경·공유로 차이가 생길 수 있습니다. 내부 표시는 운영자가 지정한 계정과 심사 계정을 기준으로 합니다.</p>
-      <p>신규 가입 후 진입은 계정 생성 후 한 시간 안에 관측된 첫 진입입니다. 초대는 이메일 초대 요청과 초대 링크 참여를 각각 집계합니다. 두 수치의 모집단이 다릅니다. 앱·Slack·MCP 사용과 자동화 실행은 포함되지 않습니다.</p>
+      <p>신규 가입 후 진입은 계정 생성 후 한 시간 안에 관측된 첫 진입입니다. 초대는 이메일 초대 요청과 초대 링크 참여를 각각 집계합니다. 두 수치의 모집단이 다릅니다. 웹 업무 저장 수에는 앱·Slack·MCP 사용과 자동화 실행이 포함되지 않습니다.</p>
     </details>
   </>;
 }

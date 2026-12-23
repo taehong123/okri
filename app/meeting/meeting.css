@@ -1,0 +1,23 @@
+.meeting { max-width: 44rem; margin-inline: auto; padding: var(--space-4); font-family: var(--font-ui); color: var(--text-primary); background: var(--bg-page); font-size: var(--type-body); line-height: 1.65; word-break: keep-all; overflow-wrap: anywhere; }
+.meeting header, .meeting nav { display: flex; gap: var(--space-3); flex-wrap: wrap; align-items: center; }
+.meeting header { justify-content: space-between; margin-bottom: var(--space-8); }
+.meeting h1 { margin: 0; font-size: var(--type-page); font-weight: 650; line-height: 1.35; }
+.meeting h2 { margin: var(--space-4) 0 var(--space-2); font-size: var(--type-section); font-weight: 600; }
+.meeting p, .meeting small { display: block; color: var(--text-secondary); margin: var(--space-2) 0; }
+.meeting small { font-size: var(--type-label); }
+.meeting blockquote { margin: var(--space-3) 0; padding-inline-start: var(--space-4); border-inline-start: 2px solid var(--border-control); }
+.meeting section, .meeting footer { border-top: 1px solid var(--border-default); margin-top: var(--space-6); }
+.meeting a, .meeting button { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; gap: var(--space-2); color: inherit; text-underline-offset: .25rem; font: inherit; font-size: var(--type-ui); }
+.meeting button, .meeting .meeting-start { padding: var(--space-2) var(--space-3); border: 1px solid var(--border-control); background: var(--bg-surface); border-radius: var(--radius-control); text-decoration: none; cursor: pointer; }
+.meeting button:hover { background: var(--bg-hover); }
+.meeting .meeting-start { color: var(--button-primary-fg); background: var(--button-primary-bg); border-color: transparent; }
+.meeting .meeting-start:hover { background: var(--button-primary-hover-bg); color: var(--button-primary-hover-fg); }
+.meeting :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.meeting nav { margin-top: var(--space-4); }
+.meeting ul { list-style: none; padding: 0; margin: 0; }
+.meeting li { display: grid; grid-template-columns: minmax(0,1fr) auto auto; gap: var(--space-3); border-bottom: 1px solid var(--border-default); padding-block: var(--space-2); font-size: var(--type-ui); }
+.meeting li b { font-weight: 500; }
+@media (max-width: 28rem) {
+  .meeting li { grid-template-columns: minmax(0,1fr) auto; row-gap: var(--space-1); }
+  .meeting li > :first-child { grid-column: 1 / -1; }
+}

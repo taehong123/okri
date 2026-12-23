@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://okri.ai/sitemap.xml

@@ -46,7 +46,7 @@ test("server rendering puts the stories before an independent Google sign-in", (
   const html = renderToStaticMarkup(React.createElement(LandingScreen, { reason: null, onSignIn() { throw new Error("render must never sign in"); } }));
   assert.match(html, /세계적인 기업들이 선택한 OKR/);
   assert.match(html, /내 일이 어떤 성과와 연결되는지/);
-  assert.match(html, /Google로 시작하기/);
+  assert.match(html, /Google로 무료 시작하기/);
   assert.match(html, /목표부터 오늘 할 일까지/);
   assert.doesNotMatch(html, /href="\/download"/);
   assert.match(html, /href="\/guide"/);

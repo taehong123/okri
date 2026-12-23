@@ -10,7 +10,8 @@ import { trackGrowth } from "./growth-client";
 
 type Workspace = { id: string; name: string; kind: "personal" | "team"; role: string; scheduledDeletionAt: string | null };
 type Destination = "okr" | "work" | "projects" | "routines" | "scrum" | "members" | "integrations";
-export function FirstRunSetup({ initial, workspaces, onState, onClose, onFinish }: {
+export function FirstRunSetup({ initial, workspaces, onState, onClose, onFinish, onQuickStart, currentWorkspace }: {
+  onQuickStart: (target: "task" | "ai") => void; currentWorkspace?: Pick<Workspace, "name" | "role">;
   initial: OnboardingState | null; workspaces: Workspace[];
   onState: (state: OnboardingState) => void; onClose: () => void;
   onFinish: (state: OnboardingState, destination: Destination) => Promise<void>;
@@ -110,11 +111,21 @@ export function FirstRunSetup({ initial, workspaces, onState, onClose, onFinish 
     if (saved) { setStep(nextStep); setInvalid([]); }
     return saved;
   }
-  async function close() {
+  async function close(quick?: "task" | "ai") {
     if (flowBusy.current) return;
-    if (stateRef.current.status === "completed") { onClose(); return; }
-    if (!state.cycleId && step !== "tour" && !await saveDraft()) return;
-    if (await act({ action: "pause" })) onClose();
+    flowBusy.current = true;
+    try {
+      if (stateRef.current.status !== "completed") {
+        if (!state.cycleId && step !== "tour" && !await saveDraft()) return;
+        if (!await act({ action: "pause" })) return;
+      }
+      if (!mounted.current) return;
+      onClose();
+      if (quick) {
+        trackGrowth(quick === "task" ? "quick_task" : "quick_ai");
+        onQuickStart(quick);
+      }
+    } finally { flowBusy.current = false; }
   }
   async function advance(event: FormEvent) {
     event.preventDefault();
@@ -217,6 +228,12 @@ export function FirstRunSetup({ initial, workspaces, onState, onClose, onFinish 
           <footer className="setup-actions">{stepIndex > 0 && step !== "tour" && !(step === "goal" && state.workspaceId) && <button type="button" disabled={busy || conflict} onClick={() => { setStep(setupSteps[stepIndex - 1]); setInvalid([]); }}><ArrowLeft size={16} />{t("이전")}</button>}<button type="button" className="setup-later" onClick={() => void close()} disabled={busy}>{t("나중에 계속")}</button>{step === "tour" ? <button className="setup-primary" type="button" disabled={busy} onClick={() => void finish(state.cycleId ? "okr" : "work")}>{busy ? <LoaderCircle size={16} className="spin" /> : <Check size={16} />}{t("시작하기")}</button> : <button className="setup-primary" type="submit" disabled={busy || conflict}>{busy && <LoaderCircle size={16} className="spin" />}{step === "review" ? t("확인하고 저장") : step === "workspace" && !personal && !selection ? t("워크스페이스 만들고 계속") : t("다음")}<ArrowRight size={16} /></button>}</footer>
           <p className="setup-save-status" role="status">{error ? t("아직 저장하지 못했어요.") : dirty ? t("입력한 내용을 저장하는 중이에요.") : t("여기까지 계정에 저장했어요. 나중에 이어서 할 수 있어요.")}</p>
         </form>
+        {step === "purpose" && currentWorkspace && !state.workspaceId && <div className="setup-quick">
+          <small>{t("현재 공간")} · {currentWorkspace.name}</small>
+          {currentWorkspace.role !== "viewer" && <button type="button" disabled={busy || conflict} onClick={() => void close("task")}>{t("할 일부터 추가하기")}</button>}
+          <button type="button" disabled={busy || conflict} onClick={() => void close("ai")}>{t("ChatGPT·Claude 연결하기")}</button>
+          <small>{t("목표 설정은 나중에 이어갈 수 있어요.")}</small>
+        </div>}
       </div>
     </section>
   </OverlayDialog>;

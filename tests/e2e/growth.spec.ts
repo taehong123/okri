@@ -78,3 +78,38 @@ test("operator can filter ordered dropoffs, internal accounts and mobile text",a
     }
   }
 });
+
+test("meeting activation is keyboard accessible and sends only event names",async({page},info)=>{
+  const hits:string[]=[];
+  await page.route("**/api/**", r=>{
+    expect(new URL(r.request().url()).pathname).toBe("/api/growth");
+    const body=r.request().postDataJSON();
+    expect(Object.keys(body)).toEqual(["event"]);
+    hits.push(body.event);
+    return r.fulfill({status:204});
+  });
+  await page.goto("/meeting?utm_source=community");
+  await expect.poll(()=>hits).toContain("meeting_view");
+  await page.getByRole("button",{name:"담당자별 할 일 보기"}).press("Enter");
+  await expect(page.locator("#meeting-result li")).toHaveCount(3);
+  await expect.poll(()=>hits).toContain("meeting_preview");
+  await expect(page.locator(".meeting-start")).toHaveAttribute("href","/?view=inbox&settings=ai");
+  if(info.project.name==="desktop-chromium") {
+    await page.addStyleTag({content:themeCss});
+    await page.evaluate(()=>document.fonts.ready);
+    const session=await page.context().newCDPSession(page);
+    await session.send("DOM.enable");await session.send("CSS.enable");
+    const {root}=await session.send("DOM.getDocument");
+    const {nodeId}=await session.send("DOM.querySelector",{nodeId:root.nodeId,selector:".meeting h1"});
+    expect((await session.send("CSS.getPlatformFontsForNode",{nodeId})).fonts.some(f=>f.familyName.includes("Pretendard"))).toBeTruthy();
+    for(const theme of ["white","beige","gray","dark","neon","cyberpunk"]) {
+      await page.evaluate(t=>document.documentElement.setAttribute("data-theme",t),theme);
+      expect((await new AxeBuilder({page:page as never}).include(".meeting").withRules(["color-contrast"]).analyze()).violations,theme).toEqual([]);
+    }
+    for(const width of [320,390,768,1440,1920,2560,3840]) {
+      await page.setViewportSize({width,height:800});
+      await page.evaluate(()=>{document.documentElement.style.fontSize="200%"});
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+    }
+  }
+});

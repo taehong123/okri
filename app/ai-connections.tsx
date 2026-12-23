@@ -5,13 +5,14 @@ import { ArrowUpRight, CheckCircle2, Copy, LoaderCircle, RefreshCw, X } from "lu
 import { CLAUDE_CODE_COMMAND, PUBLIC_MCP_URL, claudeInstallUrl, effectiveIntegrationProvider, providerLabels, type IntegrationProvider } from "@/lib/integration-providers";
 import { OverlayDialog, useAppConfirm } from "./overlay-dialog";
 import "./ai-connections.css";
+import { trackGrowth } from "./growth-client";
 import { t , apiError , messageValue } from "@/lib/client-language";
 
 type ProviderTab = Exclude<IntegrationProvider, "other">;
 type Connection = { id: string; name: string; provider?: IntegrationProvider; lastUsedAt: string | null };
 const tabs: ProviderTab[] = ["chatgpt", "claude", "claude_code"];
 
-export default function AIConnectionsDialog({ onNotice, onClose }: { onNotice: (message: string) => void; onClose: () => void }) {
+export default function AIConnectionsDialog({ onNotice, onClose, workspaceName, email }: { workspaceName?: string; email?: string | null; onNotice: (message: string) => void; onClose: () => void }) {
   const [tab, setTab] = useState<ProviderTab>("chatgpt");
   const [connections, setConnections] = useState<Connection[]>([]);
   const [loading, setLoading] = useState(true);
@@ -33,6 +34,7 @@ export default function AIConnectionsDialog({ onNotice, onClose }: { onNotice: (
       const response = await fetch("/api/integration-tokens", { signal: request.signal, cache: "no-store" });
       if (!response.ok) throw new Error("Connection status failed");
       const data = await response.json() as { connections: Connection[] };
+      if (!Array.isArray(data.connections)) throw new Error("Missing connection status");
       if (!request.signal.aborted) { setConnections(data.connections); setLoadError(false); }
     } catch {
       if (!request.signal.aborted) setLoadError(true);
@@ -42,6 +44,7 @@ export default function AIConnectionsDialog({ onNotice, onClose }: { onNotice: (
   }, []);
 
   useEffect(() => {
+    trackGrowth("mcp_open");
     const initial = window.setTimeout(() => { void refresh(); }, 0);
     const interval = window.setInterval(() => { if (!document.hidden) void refresh(); }, 5000);
     const onFocus = () => { void refresh(); };
@@ -74,7 +77,9 @@ export default function AIConnectionsDialog({ onNotice, onClose }: { onNotice: (
       const response = await fetch("/api/integration-tokens", { method: "POST" });
       const data = await response.json() as { prompt?: string; error?: string };
       if (!response.ok || !data.prompt) throw new Error(apiError(data, "연결 내용을 만들지 못했습니다. 다시 시도해 주세요."));
-      setCopiedPrompt(await copyText(data.prompt, ""));
+      const copied = await copyText(data.prompt, "");
+      if (copied) trackGrowth("mcp_start");
+      setCopiedPrompt(copied);
     } catch (error) { setCopyError(error instanceof Error ? error.message : t("연결 내용을 만들지 못했습니다.")); }
     finally { setCreating(false); }
   }
@@ -103,6 +108,8 @@ export default function AIConnectionsDialog({ onNotice, onClose }: { onNotice: (
       {tabs.map((provider, index) => <button key={provider} type="button" id={`${id}-${provider}`} role="tab" aria-controls={`${id}-panel`} aria-selected={tab === provider} tabIndex={tab === provider ? 0 : -1} onClick={() => chooseTab(provider)} onKeyDown={(event) => tabKey(event, index)}>{providerLabels[provider]}</button>)}
     </div>
     <div id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-${tab}`} className="ai-connection-panel" tabIndex={0}>
+      {workspaceName && <p className="ai-workspace"><strong>{t("현재 공간")} · {workspaceName}</strong>{email && <span>{email}</span>}</p>}
+      {used && <p>{t("AI에서 먼저 “OKRI에 연결된 워크스페이스 이름을 알려줘”라고 물어보세요.")}</p>}
       <div className="ai-connection-heading"><h3>{providerLabels[tab]}{t("에 OKRI 연결")}</h3><span className="ai-connection-state">{status}</span></div>
       {tab === "chatgpt" ? <>
         <div className="ai-connection-actions"><button type="button" className="ai-primary" onClick={() => void copyPrompt()} disabled={creating}>{creating ? <LoaderCircle className="spin" size={16} /> : <Copy size={16} />}{creating ? t("복사 준비 중") : t("ChatGPT 연결 문구 복사")}</button></div>
@@ -110,7 +117,7 @@ export default function AIConnectionsDialog({ onNotice, onClose }: { onNotice: (
         <div className="ai-connection-actions"><a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">{t("ChatGPT 열기")}<ArrowUpRight size={15} /></a></div>
       </> : <>
         {tab === "claude_code" && <p>{t("Claude에 연결한 뒤 같은 Claude 구독 계정으로 Code에 로그인하고")}<code>/mcp</code>{t("에서 확인하세요. 지원 환경에서 연결 설정을 재사용할 수 있습니다.")}</p>}
-        <div className="ai-connection-actions"><a className="ai-primary" href={claudeInstallUrl()} target="_blank" rel="noopener noreferrer">{t("Claude에 연결")}<ArrowUpRight size={16} /></a></div>
+        <div className="ai-connection-actions"><a className="ai-primary" href={claudeInstallUrl()} onClick={() => trackGrowth("mcp_start")} target="_blank" rel="noopener noreferrer">{t("Claude에 연결")}<ArrowUpRight size={16} /></a></div>
         <ol className="ai-connection-steps"><li>{t("Claude에서 미리 입력된")}<b>OKRI</b> {t("이름과 주소 확인")}</li><li>{t("OKRI 로그인 후 계정·워크스페이스와 권한 승인")}</li><li>{tab === "claude_code" ? t("Claude Code의 /mcp에서 OKRI 확인") : t("Claude 대화에서 OKRI을 켜고 업무 조회")}</li></ol>
         {tab === "claude_code" && <>
           <p className="ai-connection-note">{claudeLinked ? t("Claude 계정 연결은 있습니다. Code에서의 사용 여부는 /mcp로 확인해 주세요.") : t("Claude 계정 연결이 없다면 위 버튼부터 진행하세요.")} {t("API 키·Bedrock 등 다른 방식의 Code 로그인에서는 계정 연결을 불러오지 않습니다.")}</p>

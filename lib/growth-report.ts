@@ -6,6 +6,8 @@ export type GrowthEvent = {
   channel: string;
   created_at: string;
   internal: number;
+  mcp_connected?: string | null;
+  mcp_used?: string | null;
 };
 
 export type GrowthStage = { event: string; count: number; dropoff: number; pending: number };
@@ -17,7 +19,7 @@ const FIRST_STEP_SKEW_MS = 2_000;
 const localDay = (time: number) => Math.floor((time + KST) / DAY);
 const localWeek = (day: number) => Math.floor((day + 3) / 7); // Monday in KST, epoch Thursday
 const dateLabel = (day: number) => new Date(day * DAY).toISOString().slice(0, 10);
-const guest = new Set(["landing_view", "pilot_view", "login_start", "demo_complete", "pilot_cta"]);
+const guest = new Set(["landing_view", "pilot_view", "meeting_view", "meeting_preview", "meeting_start", "login_start", "demo_complete", "pilot_cta"]);
 const work = new Set(["item_created", "daily_submitted", "board_saved"]);
 const steps = new Set(["setup_purpose", "setup_workspace", "setup_goal", "setup_results", "setup_approach", "setup_review", "setup_tour"]);
 const channels = new Set(["direct", "partner", "community", "linkedin", "search", "slack", "other"]);
@@ -109,6 +111,8 @@ export function growthReport(events: GrowthEvent[], days: number, now: number, c
   const today = localDay(now);
   const firstDay = today - days + 1;
   const funnel = stages("landing_view", "login_start", "workspace_open", "first_work", "return_work");
+  const meeting = stages("meeting_view", "meeting_start", "first_work");
+  const free = { preview: 0, task: 0, taskSaved: 0, ai: 0, mcpOpen: 0, mcpStart: 0, linked: 0, authenticated: 0 };
   const pilot = stages("pilot_view", "pilot_cta", "pilot_requested");
   const signals = {
     signedIn: 0, signups: 0, firstWork: 0, returnEligible: 0, returned: 0, invites: 0, joined: 0,
@@ -122,7 +126,7 @@ export function growthReport(events: GrowthEvent[], days: number, now: number, c
   for (const history of journeys(events, firstDay * DAY - KST, now, includeInternal)) {
     const first = (event: string, after?: Hit) =>
       history.find(hit => hit.row.event === event && (!after || hit.time >= after.time));
-    const entry = history.find(hit => hit.row.event === "landing_view" || hit.row.event === "pilot_view");
+    const entry = history.find(hit => hit.row.event === "landing_view" || hit.row.event === "pilot_view" || hit.row.event === "meeting_view");
     const name = (entry ?? history[0]).row.channel || "direct";
     const source = channels.has(name) ? name : "other";
     const contributions = history.filter(hit => work.has(hit.row.event));
@@ -148,6 +152,27 @@ export function growthReport(events: GrowthEvent[], days: number, now: number, c
       countPath(funnel, now, entry, login, open, activation, repeat);
     }
 
+    const demo = first("meeting_view");
+    const begin = demo && first("meeting_start", demo);
+    if (demo && first("meeting_preview", demo)) free.preview++;
+    countPath(meeting, now, demo, begin, begin && contributions.find(h => h.time >= begin.time));
+    const task = first("quick_task");
+    if (task) {
+      free.task++;
+      if (history.some(hit => hit.row.event === "item_created" && hit.time >= task.time && hit.row.workspace_id === task.row.workspace_id)) free.taskSaved++;
+    }
+    if (first("quick_ai")) free.ai++;
+    if (first("mcp_open")) free.mcpOpen++;
+    if (first("mcp_start")) free.mcpStart++;
+    // Only observed accounts and matching workspaces. No client claims of a successful connection.
+    const observed = (field: "mcp_connected" | "mcp_used") => history.some(({row}) => {
+      const date = row[field];
+      if (!date || !row.user_id || !row.workspace_id) return false;
+      const time = Date.parse(date);
+      return time >= firstDay * DAY - KST && time <= now;
+    });
+    if (observed("mcp_connected")) free.linked++;
+    if (observed("mcp_used")) free.authenticated++;
     const visit = first("pilot_view");
     if (visit && first("demo_complete", visit)) demoCompleted++;
     const cta = visit && first("pilot_cta", visit);
@@ -170,7 +195,7 @@ export function growthReport(events: GrowthEvent[], days: number, now: number, c
     const started = first("onboarding_started");
     if (started) signals.onboardingStarted++;
     if (first("onboarding_complete")) signals.onboardingCompleted++;
-    if (started && !first("onboarding_complete", started)) {
+    if (started && !first("onboarding_complete", started) && !first("quick_task", started) && !first("quick_ai", started)) {
       // Mount emits start and the initial step concurrently. Only allow a
       // near-simultaneous precursor, and always prefer a later step.
       const last = history.findLast(hit => hit.time >= started.time - FIRST_STEP_SKEW_MS && steps.has(hit.row.event));
@@ -178,7 +203,7 @@ export function growthReport(events: GrowthEvent[], days: number, now: number, c
     }
   }
   return {
-    from: dateLabel(firstDay), to: dateLabel(today), days, visitors, funnel, pilot, demoCompleted,
+    from: dateLabel(firstDay), to: dateLabel(today), days, visitors, funnel, pilot, meeting, free, demoCompleted,
     signals, teams: teamSummary(teams, today),
     channels: [...sources.values()].sort((a, b) => b.visitors - a.visitors || a.channel.localeCompare(b.channel)),
     onboardingExit: [...exits].map(([event, count]) => ({ event, count })).sort((a, b) => b.count - a.count || a.event.localeCompare(b.event)),

@@ -37,3 +37,6 @@
 .ai-connections .ai-primary:not(:disabled):hover { background: var(--button-primary-hover-bg, var(--ink)); color: var(--button-primary-hover-fg, var(--raised)); }
 .ai-connections .ai-primary:not(:disabled):active { background: var(--button-primary-active-bg, var(--ink)); color: var(--button-primary-active-fg, var(--raised)); }
 .ai-connections .ai-primary:disabled { background: var(--button-disabled-bg, var(--surface-muted)); color: var(--button-disabled-fg, var(--muted)); }
+
+.ai-workspace { display: grid; overflow-wrap: anywhere; }
+.ai-workspace span { color: var(--text-secondary); }

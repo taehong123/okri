@@ -11,6 +11,7 @@ import { PRODUCT_NAME, PUBLIC_APP_URL } from "@/lib/brand";
 import { BRAND_ASSET_ROOT } from "@/lib/brand-artwork";
 
 const bootstrapScript = themeBootstrapScript + `(() => {
+  if (window.location.pathname === "/meeting" || window.location.pathname === "/meeting/") return;
   const now = new Date();
   const date = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, "0"), String(now.getDate()).padStart(2, "0")].join("-");
   const path = "/api/bootstrap?date=" + encodeURIComponent(date);

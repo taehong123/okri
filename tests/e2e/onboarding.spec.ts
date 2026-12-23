@@ -172,3 +172,35 @@ test("setup keeps long answers readable with keyboard, themes, 4K and text zoom"
   await page.keyboard.press("Escape");
   await expect(panel).not.toBeVisible();
 });
+
+for (const ai of [true,false]) test("free shortcut saves progress and opens " + (ai ? "AI" : "a task"),async ({page})=>{
+  const mock=await setupMocks(page);
+  await page.route("**/api/integration-tokens", route => json(route,{connections:[]}));
+  await page.goto("/");
+  await page.getByRole("button",{name:ai?"ChatGPT·Claude 연결하기":"할 일부터 추가하기",exact:true}).press("Enter");
+  await expect(page.locator(".first-run-setup")).toHaveCount(0);
+  await expect(page.getByRole("dialog").last()).toBeVisible();
+  if(ai) await expect(page.locator(".ai-workspace")).toContainText(bootstrap.workspaces[0].name);
+  else await expect(page.getByRole("dialog").last()).toContainText("Task");
+  expect(mock.state().status).toBe("paused");
+  expect(mock.saves()+mock.creates()).toBe(0);
+});
+
+test("meeting task entry opens blank task without saving and consumes compose once",async({page})=>{
+  const mock=await setupMocks(page);
+  await page.goto("/?view=inbox&compose=task");
+  await expect(page.getByRole("dialog").last()).toContainText("Task");
+  expect(new URL(page.url()).searchParams.has("compose")).toBe(false);
+  await page.reload();
+  await expect(page.locator(".app-shell")).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(mock.saves()+mock.creates()).toBe(0);
+});
+
+test("meeting AI entry shows the correct account workspace before linking",async ({page})=>{
+  await setupMocks(page);
+  await page.route("**/api/integration-tokens", route => json(route, {connections:[]}));
+  await page.goto("/?view=inbox&settings=ai");
+  await expect(page.locator(".ai-workspace")).toContainText(bootstrap.workspaces[0].name);
+  await expect(page.locator(".first-run-setup")).toHaveCount(0);
+});

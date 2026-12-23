@@ -1,4 +1,13 @@
 const messages = {
+  "Google로 무료 시작하기": "Start free with Google",
+  "신규 팀은 카드 없이 5명까지 무료입니다. 기존 계정은 로그인됩니다.": "New teams can start free with up to 5 editors. No card needed. Existing users sign in.",
+  "회의록을 할 일로 바꾸기": "Turn meeting notes into tasks",
+  "할 일부터 추가하기": "Add a task first",
+  "ChatGPT·Claude 연결하기": "Connect ChatGPT or Claude",
+  "목표 설정은 나중에 이어갈 수 있어요.": "You can return to goal setup later.",
+  "현재 공간": "Current workspace",
+  "AI에서 먼저 “OKRI에 연결된 워크스페이스 이름을 알려줘”라고 물어보세요.": "First ask your AI, “Which OKRI workspace is connected?”",
+  "웹에서 okri.ai/meeting을 열면 로그인 없이 회의록을 할 일로 정리하는 예시를 볼 수 있습니다.": "Visit okri.ai/meeting to preview turning meeting notes into tasks without signing in.",
   "다음 행동을 정하는 데 이 표가 도움이 됐나요?": "Did the table help you decide what to do next?",
   "의견 남기기": "Give feedback",
   "OKRI 제품 의견과 파일럿 신청은 웹의 ‘의견 보내기’에서 접수합니다. 답변은 본인의 ‘내역’에서 확인하세요. Slack에는 게시되지 않습니다.": "Submit product feedback or apply for the pilot through Send feedback on the OKRI web app. Check your history for replies. Nothing is posted to Slack.",

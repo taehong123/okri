@@ -1582,6 +1582,24 @@ function WorkspaceApp() {
   }, [activeView, items, selectedProjectId, selectedTaskId, selectedTicketId, showNotice, workspaceDataState, hydrateSearchResult]);
 
   useEffect(() => {
+    if (!freshWorkspaceDataReady || !authState.user || !currentWorkspace) return;
+    const url = new URL(window.location.href);
+    if (url.hash || url.searchParams.get("view") !== "inbox" || url.searchParams.get("compose") !== "task" ||
+        [...url.searchParams.keys()].some(key => !["view","compose","utm_source"].includes(key))) return;
+    const timer = window.setTimeout(() => {
+      if (window.location.href !== url.href) return;
+      url.searchParams.delete("compose");
+      window.history.replaceState(window.history.state, "", url);
+      if (canWriteWorkspace) {
+        setCreateItemKind("task");
+        setCreateItemCycleId(null);
+        setCreateItemOpen(true);
+      }
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [freshWorkspaceDataReady, authState.user, currentWorkspace, canWriteWorkspace]);
+
+  useEffect(() => {
     const user = authState.user;
     if (!freshWorkspaceDataReady || !user || setupHandledAccount.current === user.id) return;
     if (pilotEntry || user.onboarding?.status !== "active" || !canAutoOpenSetup(window.location.search, window.location.hash)) return;
@@ -2739,6 +2757,11 @@ function WorkspaceApp() {
       {setupOpen && authState.user && <FirstRunSetup
         key={authState.user.id}
         initial={authState.user.onboarding ?? null}
+        currentWorkspace={currentWorkspace}
+        onQuickStart={(target) => {
+          if (target === "ai") setIntegrationOpen(true);
+          else if (canWriteWorkspace) openCreateItem("task", null);
+        }}
         workspaces={workspaces}
         onState={(onboarding) => setAuthState((current) => current.user && current.user.id === authState.user?.id ? { ...current, user: { ...current.user, onboarding } } : current)}
         onClose={() => setSetupOpen(false)}
@@ -2784,7 +2807,7 @@ function WorkspaceApp() {
           }}
         />
       )}
-      {integrationOpen && <AIConnectionsDialog onNotice={showNotice} onClose={() => closePersonalDestination("ai")} />}
+      {integrationOpen && <AIConnectionsDialog workspaceName={currentWorkspace?.name} email={authState.user?.email} onNotice={showNotice} onClose={() => closePersonalDestination("ai")} />}
       {propertyPanelOpen && (
         <PropertyPanel
           user={authState.user}
@@ -6612,7 +6635,7 @@ function WorkspaceSettingsPanel({ currentWorkspace, scheduledWorkspaces, teamDat
 function PropertyPanel({ user, displayName, themeMode, onThemeModeChange, onClose, onSignOut }: { user: AuthUser | null; displayName: string; themeMode: ThemeMode; onThemeModeChange: (mode: ThemeMode) => void; onClose: () => void; onSignOut: () => void }) {
   const language = useLanguage();
   const [languageDirty, setLanguageDirty] = useState(false);
-  return <OverlayDialog title={t("내 설정")} variant="drawer" dirty={languageDirty} onRequestClose={() => { if (user && language.preferences) void applyAccountLanguage(user.id, language.preferences, { commit: true }); onClose(); }}>{(requestClose) => <aside className="property-panel"><header><div><h2>{t("내 설정")}</h2><p>{t("내 계정과 화면 설정")}</p></div><button className="icon-button" onClick={() => requestClose("close-button")} aria-label={t("내 설정 닫기")} title={t("내 설정 닫기")}><X size={17} /></button></header><section className="settings-section"><h3>{t("내 계정")}</h3><div className="settings-account-card"><span className="avatar">{displayName.slice(0, 1).toLocaleUpperCase()}</span><div><b>{displayName}</b><small>{user?.email || t("로그인 계정")}</small></div></div></section><section className="settings-section appearance-settings"><h3>{t("테마")}</h3><ThemePicker value={themeMode} onChange={onThemeModeChange} /><p>{t("선택한 테마는 이 브라우저에 저장됩니다.")}</p></section>{user && <LanguageSettings userId={user.id} onDirtyChange={setLanguageDirty} />}<GrowthPreferences /><MarketingConsentSettings /><section className="settings-account-actions"><button onClick={onSignOut}><LogOut size={13} />{t("Google 계정 로그아웃")}</button></section></aside>}</OverlayDialog>;
+  return <OverlayDialog title={t("내 설정")} variant="drawer" dirty={languageDirty} onRequestClose={() => { if (user && language.preferences) void applyAccountLanguage(user.id, language.preferences, { commit: true }); onClose(); }}>{(requestClose) => <aside className="property-panel"><header><div><h2>{t("내 설정")}</h2><p>{t("내 계정과 화면 설정")}</p></div><button className="icon-button" onClick={() => requestClose("close-button")} aria-label={t("내 설정 닫기")} title={t("내 설정 닫기")}><X size={17} /></button></header><section className="settings-section"><h3>{t("내 계정")}</h3><div className="settings-account-card"><span className="avatar">{displayName.slice(0, 1).toLocaleUpperCase()}</span><div><b>{displayName}</b><small>{user?.email || t("로그인 계정")}</small></div></div></section><section className="settings-account-actions"><button onClick={onSignOut}><LogOut size={13} />{t("Google 계정 로그아웃")}</button></section><section className="settings-section appearance-settings"><h3>{t("테마")}</h3><ThemePicker value={themeMode} onChange={onThemeModeChange} /><p>{t("선택한 테마는 이 브라우저에 저장됩니다.")}</p></section>{user && <LanguageSettings userId={user.id} onDirtyChange={setLanguageDirty} />}<GrowthPreferences /><MarketingConsentSettings /></aside>}</OverlayDialog>;
 }
 
 

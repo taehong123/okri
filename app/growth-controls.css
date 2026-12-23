@@ -17,3 +17,6 @@
 .landing-pilot small { font-size: var(--type-meta); color: var(--text-secondary); font-weight: 400; }
 .landing-pilot:hover { background: var(--bg-hover); }
 .landing-pilot:focus-visible, .usage-controls :focus-visible, .growth-link:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: .125rem; }
+
+.landing-examples { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.landing-examples a { flex: 1 1 17rem; }

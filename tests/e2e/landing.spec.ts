@@ -67,7 +67,7 @@ test("four manual slides, keyboard navigation, language persistence and an alway
   }
   await page.getByLabel("안내 언어").selectOption("es");
   await expect(page.locator(".landing-shell")).toHaveAttribute("lang", "es");
-  await expect(page.locator(".landing-login-button")).toHaveText("Continuar con Google");
+  await expect(page.locator(".landing-login-button")).toHaveText("Empezar gratis con Google");
   await page.reload();
   await expect(page.locator(".landing-shell")).toHaveAttribute("lang", "es");
   await page.locator(".landing-evidence summary").click();
