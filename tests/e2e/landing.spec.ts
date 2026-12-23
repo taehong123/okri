@@ -12,6 +12,12 @@ async function guest(page: Page, language = "ko") {
     try { if (!localStorage.getItem("okri.intro-language")) localStorage.setItem("okri.intro-language", locale); } catch { /* Blocked-storage coverage. */ }
   }, language);
   await page.route("**/api/**", (route) => {
+    if (new URL(route.request().url()).pathname === "/api/growth" && route.request().method() === "POST") {
+      const event = route.request().postDataJSON();
+      expect(Object.keys(event)).toEqual(["event"]);
+      expect(["landing_view","login_start","meeting_view","meeting_start"]).toContain(event.event);
+      return route.fulfill({ status: 204 });
+    }
     if (route.request().method() !== "GET") writes.push(route.request().url());
     return route.fulfill({ status: 401, json: { error: "unauthenticated" } });
   });
@@ -194,7 +200,7 @@ test("browser language fallback and blocked preference storage do not prevent re
     await page.goto("/");
     await expect(page.locator(".landing-shell")).toHaveAttribute("lang", "en");
     await page.locator(".landing-language select").selectOption("ja");
-    await expect(page.locator(".landing-login-button")).toHaveText("Googleで始める");
+    await expect(page.locator(".landing-login-button")).toHaveText("Googleで無料で始める");
     await expect(page.locator(".landing-login-button")).toBeEnabled();
     expect(state.errors).toEqual([]);
     expect(state.writes).toEqual([]);
@@ -350,4 +356,19 @@ test("actual Korean, Latin and numeral fonts are local; large text and long titl
   await assertLayout(page);
   await page.screenshot({ path: info.outputPath("landing-text-zoom.png") });
   await client.detach();
+});
+
+test("meeting visitors keep their chosen path through free Google sign-in", async ({page})=>{
+  const state = await guest(page);
+  await page.route("**/api/auth/google?**", route => route.fulfill({status:200,contentType:"text/html",body:"<h1>Mock Google entry</h1>"}));
+  for(const suffix of ["settings=ai","compose=task"]) {
+    await page.goto("/meeting?utm_source=community");
+    await page.locator('a[href$="'+suffix+'"]').click();
+    await expect(page.locator(".landing-login-button")).toHaveText("Google로 무료 시작하기");
+    await page.locator(".landing-login-button").click();
+    await expect(page.getByRole("heading",{name:"Mock Google entry"})).toBeVisible();
+    expect(new URL(page.url()).searchParams.get("returnTo")).toBe("/?view=inbox&"+suffix);
+  }
+  expect(state.writes).toEqual([]);
+  expect(state.errors).toEqual([]);
 });

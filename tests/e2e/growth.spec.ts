@@ -62,7 +62,7 @@ test("operator can filter ordered dropoffs, internal accounts and mobile text",a
   await page.getByRole("checkbox").check();
   await expect(page.locator("tbody").first().locator("tr").first().locator("td").first()).toHaveText("2");
   await page.getByRole("combobox",{name:"유입 경로"}).selectOption("partner");
-  await expect(page.getByText("이 기간에 측정된 방문이 없습니다.")).toHaveCount(2);
+  await expect(page.getByText("이 기간에 측정된 방문이 없습니다.")).toHaveCount(3);
   await page.getByRole("combobox",{name:"유입 경로"}).selectOption("community");
   await expect(page.locator(".growth-notice")).toBeVisible();
   await page.evaluate(async()=>{await document.fonts.ready});
