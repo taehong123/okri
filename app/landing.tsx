@@ -150,7 +150,7 @@ export function LandingScreen({ reason, onSignIn }: { reason: string | null; onS
         </section>
 
         <section className="landing-auth" aria-label={copy.login}>
-          {pilot && <p className="landing-pilot-note">영업팀 파일럿 신청 · 로그인하면 신청서가 열립니다.</p>}
+          {pilot && <p className="landing-pilot-note">{t("영업팀 파일럿 신청 · 로그인하면 신청서가 열립니다.")}</p>}
           <button type="button" className="primary-action landing-login-button" aria-describedby="landing-login-note" disabled={signingIn || unavailable} aria-busy={signingIn} onClick={signIn}>
             {signingIn ? <LoaderCircle className="spin" size={18} aria-hidden="true" /> : <LogIn size={18} aria-hidden="true" />}
             <span>{signingIn ? copy.loggingIn : copy.login}</span>
@@ -159,8 +159,8 @@ export function LandingScreen({ reason, onSignIn }: { reason: string | null; onS
             <p id="landing-login-note">{copy.loginNote}</p>
           </div>
           {!pilot && <div className="landing-examples">
-            {language === "ko" && <a className="landing-pilot" href="/meeting"><span>{t("회의록을 할 일로 바꾸기")}</span><small>로그인 없이 체험</small><ArrowRight size={16} aria-hidden="true" /></a>}
-            <a className="landing-pilot" href="/pilot" lang="ko"><span>영업회의 예시 체험하기</span><small>로그인 없이 45초</small><ArrowRight size={16} aria-hidden="true" /></a>
+            <a className="landing-pilot" href="/meeting" hrefLang="ko"><span>{t("회의록을 할 일로 바꾸기")}</span><small>{t("로그인 없이 체험")}</small><ArrowRight size={16} aria-hidden="true" /></a>
+            <a className="landing-pilot" href="/pilot" hrefLang="ko"><span>{t("영업회의 예시 체험하기")}</span><small>{t("로그인 없이 45초")}</small><ArrowRight size={16} aria-hidden="true" /></a>
           </div>}
           <div className="landing-utility"><a className="landing-guide-link" href="/guide">{getGuideCopy(language).guideLink}<ArrowUpRight size={16} aria-hidden="true" /></a><GrowthPreferences /></div>
           {(reason === "failed" || unavailable) && <p className="landing-auth-error" role="alert">{unavailable ? copy.unavailable : copy.loginError}</p>}

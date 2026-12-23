@@ -1,5 +1,9 @@
 import type { Catalog } from "./en";
 const messages = {
+  "영업회의 예시 체험하기": "Simular una reunión de ventas",
+  "로그인 없이 45초": "45 s · en coreano",
+  "로그인 없이 체험": "Sin registro · en coreano",
+  "영업팀 파일럿 신청 · 로그인하면 신청서가 열립니다.": "Piloto de ventas · Inicia sesión para abrir el formulario en coreano.",
   "Google로 무료 시작하기": "Empezar gratis con Google",
   "신규 팀은 카드 없이 5명까지 무료입니다. 기존 계정은 로그인됩니다.": "Hasta 5 editores gratis sin tarjeta para equipos nuevos. Si ya tienes cuenta, iniciarás sesión.",
   "회의록을 할 일로 바꾸기": "Convertir notas en tareas",

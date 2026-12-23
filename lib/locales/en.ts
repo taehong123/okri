@@ -1,4 +1,8 @@
 const messages = {
+  "영업회의 예시 체험하기": "Try a sales meeting",
+  "로그인 없이 45초": "45 sec · Korean",
+  "로그인 없이 체험": "No login · Korean",
+  "영업팀 파일럿 신청 · 로그인하면 신청서가 열립니다.": "Sales pilot · Sign in to open the application in Korean.",
   "Google로 무료 시작하기": "Start free with Google",
   "신규 팀은 카드 없이 5명까지 무료입니다. 기존 계정은 로그인됩니다.": "New teams can start free with up to 5 editors. No card needed. Existing users sign in.",
   "회의록을 할 일로 바꾸기": "Turn meeting notes into tasks",
