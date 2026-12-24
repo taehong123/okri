@@ -311,6 +311,7 @@ export async function updateOkrFile(ownerId: string, userId: string, cycleId: st
     statements.push(
       d1.prepare(`DELETE FROM kr_data_connections WHERE owner_id = ? AND kr_item_id IN (${placeholders})`).bind(ownerId, ...ids),
       d1.prepare(`DELETE FROM google_calendar_events WHERE owner_id = ? AND item_id IN (${placeholders})`).bind(ownerId, ...ids),
+      d1.prepare(`DELETE FROM google_task_links WHERE owner_id = ? AND item_id IN (${placeholders})`).bind(ownerId, ...ids),
       d1.prepare(`UPDATE slack_automation_deliveries SET item_id = NULL WHERE owner_id = ? AND item_id IN (${placeholders})`).bind(ownerId, ...ids),
       d1.prepare(`DELETE FROM activity_log WHERE owner_id = ? AND item_id IN (${placeholders})`).bind(ownerId, ...ids),
       d1.prepare(`DELETE FROM items WHERE owner_id = ? AND id IN (${placeholders})`).bind(ownerId, ...ids),

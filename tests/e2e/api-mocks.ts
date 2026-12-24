@@ -216,7 +216,7 @@ export async function installApiMocks(page: Page, options: { withRoutine?: boole
       expiresAt: "2026-09-30T00:00:00.000Z",
     } });
     if (url.pathname === "/api/invitations/accept") return json(route, { accepted: true, workspaceId: "workspace-invited", workspaceName: "초대받은 워크스페이스" });
-    if (url.pathname === "/api/google/status") return json(route, { google: { configured: true, connected: false, email: null, displayName: null, scope: "", connectedAt: null, updatedAt: null } });
+    if (url.pathname === "/api/google/status") return json(route, { google: { configured: true, connected: false, email: null, displayName: null, scope: "", connectedAt: null, updatedAt: null, calendarEnabled: false, tasksEnabled: false } });
     if (url.pathname === "/api/slack/status") {
       const state = options.slackState ?? "workspace_disconnected";
       const connected = state === "setup_required" || state === "connected" || state === "reauthorization_required";

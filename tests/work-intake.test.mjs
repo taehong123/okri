@@ -295,6 +295,10 @@ function mcpFixture() {
       setTicketClientLink: async () => null,
       updateClient: async () => { throw new Error("not used in this fixture"); },
     },
+    "@/lib/google-sync": {
+      createGoogleCalendarSchedule: async () => { throw new Error("Google schedule sync is outside this fixture"); },
+      syncItemToGoogleTask: async () => { throw new Error("Google task sync is outside this fixture"); },
+    },
     "@/lib/routine-properties": routineProperties,
     "@/lib/project-images": {
       arrayBufferToBase64: () => "iVBORw==",

@@ -70,7 +70,7 @@ export async function GET(request: Request) {
       email: profile.email,
       displayName: profile.name || profile.email,
       encryptedRefreshToken: await encryptSecret(refreshToken, runtime.GOOGLE_TOKEN_ENCRYPTION_KEY!),
-      scope: tokens.scope ?? "",
+      scope: tokens.scope ?? existing?.scope ?? "",
     });
     return redirectWithGoogleStatus(request, returnTo, "connected");
   } catch {

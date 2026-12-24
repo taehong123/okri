@@ -626,6 +626,8 @@ type GoogleConnectionStatus = {
   scope: string;
   connectedAt: string | null;
   updatedAt: string | null;
+  calendarEnabled: boolean;
+  tasksEnabled: boolean;
 };
 type SlackConnectionStatus = {
   connected: boolean;
@@ -4020,7 +4022,7 @@ function TaskDetailPanel({ task, docked = false, onArchive, readOnly, allItems, 
   const [rows, setRows] = useState<ChecklistItem[]>([]);
   const propertyEditor = useItemPropertyDraft(task, onPatch, onAssignmentsChange);
   const [title, setTitle] = useState("");
-  const [syncingCalendar, setSyncingCalendar] = useState(false);
+  const [syncingGoogleTask, setSyncingGoogleTask] = useState(false);
   const [savingChecklist, setSavingChecklist] = useState(false);
   const [checklistLoadError, setChecklistLoadError] = useState(false);
   const byId = new Map(allItems.map((entry) => [entry.id, entry]));
@@ -4101,29 +4103,26 @@ function TaskDetailPanel({ task, docked = false, onArchive, readOnly, allItems, 
     if (!response.ok) { setRows(previous); onNotice(t("체크리스트를 삭제하지 못했습니다.")); }
   }
 
-  async function syncCalendar() {
-    if (!task.dueDate) {
-      onNotice(t("기한이 있는 Task만 Google Calendar로 보낼 수 있습니다."));
-      return;
-    }
-    setSyncingCalendar(true);
+  async function syncGoogleTask() {
+    setSyncingGoogleTask(true);
     try {
-      const response = await fetch("/api/google/calendar-event", {
+      const response = await fetch("/api/google/task", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ itemId: task.id }),
       });
-      const data = await response.json() as { event?: { htmlLink?: string }; code?: string; error?: string };
+      const data = await response.json() as { task?: { webViewLink?: string }; code?: string; error?: string };
       if (!response.ok) {
-        if (data.code === "google_not_connected") onNotice(t("먼저 연동에서 Google Calendar를 연결해 주세요."));
+        if (data.code === "google_not_connected") onNotice(t("먼저 연동에서 Google을 연결해 주세요."));
+        else if (data.code === "google_permission_required") onNotice(t("Google Tasks 권한을 다시 승인해 주세요."));
         else if (data.code === "missing_google_config") onNotice(t("Google OAuth 설정이 아직 필요합니다."));
-        else onNotice(apiError(data, "Google Calendar 동기화에 실패했습니다."));
+        else onNotice(apiError(data, "Google Tasks 동기화에 실패했습니다."));
         return;
       }
-      onNotice(t("Google Calendar에 반영했습니다."));
-      if (data.event?.htmlLink) window.open(data.event.htmlLink, "_blank", "noopener,noreferrer");
+      onNotice(t("Google Tasks에 반영했습니다."));
+      if (data.task?.webViewLink) window.open(data.task.webViewLink, "_blank", "noopener,noreferrer");
     } finally {
-      setSyncingCalendar(false);
+      setSyncingGoogleTask(false);
     }
   }
 
@@ -4152,7 +4151,7 @@ function TaskDetailPanel({ task, docked = false, onArchive, readOnly, allItems, 
           <LocalAgentLauncher targetKind="task" targetId={task.id} targetTitle={task.title} readOnly={readOnly} onNotice={onNotice} />
           {canDelete && <button type="button" className="secondary" onClick={onArchive}><Archive size={15} />{t("휴지통으로 이동")}</button>}
         </div>
-        <details className="document-related"><summary>{t("상위 맵핑")} · Google Calendar</summary>
+        <details className="document-related"><summary>{t("상위 맵핑")} · Google Tasks</summary>
         <section className="task-lineage">
           <header><b>{t("상위 맵핑")}</b><span>{routine ? t("Routine 기반 Task") : project ? t("OKR 실행 구조") : ticket ? t("Ticket 실행 구조") : t("아직 연결 전")}</span></header>
           <LineageRow label={t("등록 경로")} value={sourceLabel(task.source)} />
@@ -4179,7 +4178,7 @@ function TaskDetailPanel({ task, docked = false, onArchive, readOnly, allItems, 
             </>
           )}
         </section>
-        <div className="task-calendar-action"><button onClick={() => void syncCalendar()} disabled={readOnly || syncingCalendar || !task.dueDate}><CalendarDays size={13} />{syncingCalendar ? t("동기화 중") : t("Google Calendar에 보내기")}</button></div>
+        <div className="task-calendar-action"><button onClick={() => void syncGoogleTask()} disabled={readOnly || syncingGoogleTask}><ListChecks size={13} />{syncingGoogleTask ? t("동기화 중") : t("Google Tasks에 보내기")}</button></div>
         </details>
         <WorkDocumentSection key={`task-document:${task.id}`} targetKind="task" targetId={task.id} readOnly={readOnly} onNotice={onNotice} />
         <section className="checklist-section"><header><b>{t("체크리스트")}</b><span>{rows.filter((entry) => entry.completed).length}/{rows.length}</span></header>{checklistLoadError && <p className="inline-error" role="alert">{t("체크리스트를 불러오지 못했습니다. 상세 화면을 다시 열어 재시도해 주세요.")}</p>}<div>{rows.map((row) => <div className="checklist-row" key={row.id}><button className={`task-check ${row.completed ? "checked" : ""}`} onClick={() => void toggleRow(row)} aria-label={`${row.title} ${row.completed ? t("완료 취소") : t("완료")}`}><Check size={12} /></button><span className={row.completed ? "completed" : ""}>{row.title}</span><button className="icon-button" onClick={() => void deleteRow(row.id)} aria-label={t("{value1} 삭제", { value1: messageValue(row.title) })}><Trash2 size={13} /></button></div>)}</div><form className="checklist-form" onSubmit={addRow}><Plus size={14} /><input value={title} onChange={(event) => setTitle(event.target.value)} placeholder={t("항목 추가")} aria-label={t("체크리스트 항목")} disabled={savingChecklist} /><button disabled={!title.trim() || savingChecklist}>{savingChecklist ? t("추가 중") : t("추가")}</button></form></section>
@@ -7110,21 +7109,79 @@ function GroupDetail({ detail, team, onBack, onChange, onGroupChange, onDeleted,
 }
 
 
+type GoogleScheduleDraft = { title: string; description: string; startsAt: string; endsAt: string; location: string };
+
+function googleScheduleDraft(): GoogleScheduleDraft {
+  const start = new Date();
+  start.setSeconds(0, 0);
+  start.setMinutes(0);
+  start.setHours(start.getHours() + 1);
+  const end = new Date(start.getTime() + 60 * 60 * 1000);
+  return { title: "", description: "", startsAt: localDateTimeValue(start), endsAt: localDateTimeValue(end), location: "" };
+}
+
+function localDateTimeValue(value: Date) {
+  const local = new Date(value.getTime() - value.getTimezoneOffset() * 60_000);
+  return local.toISOString().slice(0, 16);
+}
+
 function AppIntegrationsView({ google, slack, loading, loadError, onGoogleChange, onRefresh, onNotice }: { google: GoogleConnectionStatus | null; slack: SlackConnectionStatus | null; loading: boolean; loadError: boolean; onGoogleChange: (status: GoogleConnectionStatus | null) => void; onRefresh: () => void; onNotice: (message: string) => void }) {
   const [disconnectingGoogle, setDisconnectingGoogle] = useState(false);
+  const [creatingSchedule, setCreatingSchedule] = useState(false);
+  const [scheduleRequestId, setScheduleRequestId] = useState(() => crypto.randomUUID());
+  const [scheduleDraft, setScheduleDraft] = useState<GoogleScheduleDraft>(() => googleScheduleDraft());
 
   async function disconnectGoogle() {
     setDisconnectingGoogle(true);
     const response = await fetch("/api/google/disconnect", { method: "POST" });
     setDisconnectingGoogle(false);
     if (!response.ok) { onNotice(t("Google 연결을 해제하지 못했습니다.")); return; }
-    onGoogleChange(google ? { ...google, connected: false, email: null, displayName: null, connectedAt: null, updatedAt: null } : null);
-    onNotice(t("Google Calendar 연결을 해제했습니다."));
+    onGoogleChange(google ? { ...google, connected: false, email: null, displayName: null, connectedAt: null, updatedAt: null, calendarEnabled: false, tasksEnabled: false } : null);
+    onNotice(t("Google 연결을 해제했습니다."));
   }
 
   function connectGoogle() {
     if (!google?.configured) return;
     window.location.href = `/api/google/auth?returnTo=${encodeURIComponent("/?view=integrations")}`;
+  }
+
+  async function createSchedule(event: FormEvent) {
+    event.preventDefault();
+    const startsAt = new Date(scheduleDraft.startsAt);
+    const endsAt = new Date(scheduleDraft.endsAt);
+    if (!Number.isFinite(startsAt.getTime()) || !Number.isFinite(endsAt.getTime()) || endsAt <= startsAt) {
+      onNotice(t("종료 시각은 시작 시각보다 뒤여야 합니다."));
+      return;
+    }
+    setCreatingSchedule(true);
+    try {
+      const response = await fetch("/api/google/calendar-event", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          requestId: scheduleRequestId,
+          title: scheduleDraft.title,
+          description: scheduleDraft.description,
+          startsAt: startsAt.toISOString(),
+          endsAt: endsAt.toISOString(),
+          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+          location: scheduleDraft.location,
+        }),
+      });
+      const data = await response.json() as { schedule?: { htmlLink?: string }; code?: string; error?: string };
+      if (!response.ok) {
+        if (data.code === "google_not_connected") onNotice(t("먼저 연동에서 Google을 연결해 주세요."));
+        else if (data.code === "google_permission_required") onNotice(t("Google Calendar 권한을 다시 승인해 주세요."));
+        else onNotice(apiError(data, "Google Calendar 일정 생성에 실패했습니다."));
+        return;
+      }
+      onNotice(t("Google Calendar에 일정을 만들었습니다."));
+      if (data.schedule?.htmlLink) window.open(data.schedule.htmlLink, "_blank", "noopener,noreferrer");
+      setScheduleDraft(googleScheduleDraft());
+      setScheduleRequestId(crypto.randomUUID());
+    } finally {
+      setCreatingSchedule(false);
+    }
   }
 
   const slackState = loadError && !slack ? "error" : slack?.state ?? "service_unavailable";
@@ -7137,8 +7194,22 @@ function AppIntegrationsView({ google, slack, loading, loadError, onGoogleChange
     </section>
 
     <section className="integration-service-card google-service-card" aria-labelledby="google-integration-heading">
-      <header><span className="integration-service-icon"><CalendarDays size={20} /></span><div><h3 id="google-integration-heading">Google Calendar</h3><p>{t("내 Task의 마감 일정을 개인 캘린더와 연결합니다.")}</p></div><strong className={`integration-status-badge ${google?.connected ? "connected" : google?.configured ? "idle" : "warning"}`}>{loading ? t("확인 중") : google?.connected ? t("연결 완료") : google?.configured ? t("연결 가능") : t("설정 확인 필요")}</strong></header>
-      {loading ? <div className="integration-loading"><LoaderCircle className="spin" size={16} />{t("연결 상태를 확인하고 있습니다.")}</div> : google?.connected ? <div className="integration-service-actions"><div><b>{google.email}</b><span>{t("일정 생성 및 수정 권한으로 연결됨")}</span></div><button className="secondary-danger" onClick={() => void disconnectGoogle()} disabled={disconnectingGoogle}>{disconnectingGoogle ? t("해제 중") : t("연결 해제")}</button></div> : google?.configured ? <div className="integration-service-actions"><div><b>{t("개인 연결")}</b><span>{t("현재 사용자에게만 적용됩니다.")}</span></div><button onClick={connectGoogle}>{t("Google로 연결")}</button></div> : <div className="integration-state-message warning"><AlertTriangle size={17} /><div><b>{t("Google 연결 설정을 확인할 수 없습니다")}</b><p>{t("현재 사용자가 입력할 설정은 없습니다. 상태를 다시 확인해 주세요.")}</p></div><button onClick={onRefresh}>{t("다시 확인")}</button></div>}
+      <header><span className="integration-service-icon"><CalendarDays size={20} /></span><div><h3 id="google-integration-heading">Google Calendar · Tasks</h3><p>{t("Task는 Google Tasks로, 일정은 Google Calendar 이벤트로 구분해 연결합니다.")}</p></div><strong className={`integration-status-badge ${google?.connected && google.calendarEnabled && google.tasksEnabled ? "connected" : google?.connected ? "warning" : google?.configured ? "idle" : "warning"}`}>{loading ? t("확인 중") : google?.connected && google.calendarEnabled && google.tasksEnabled ? t("연결 완료") : google?.connected ? t("권한 업데이트 필요") : google?.configured ? t("연결 가능") : t("설정 확인 필요")}</strong></header>
+      {loading ? <div className="integration-loading"><LoaderCircle className="spin" size={16} />{t("연결 상태를 확인하고 있습니다.")}</div> : google?.connected ? <>
+        <div className="integration-service-actions"><div><b>{google.email}</b><span>{google.calendarEnabled && google.tasksEnabled ? t("Task와 일정 권한으로 연결됨") : t("Google Tasks와 Calendar 권한을 모두 승인해 주세요.")}</span></div><div className="integration-action-buttons">{(!google.calendarEnabled || !google.tasksEnabled) && <button onClick={connectGoogle}>{t("권한 업데이트")}</button>}<button className="secondary-danger" onClick={() => void disconnectGoogle()} disabled={disconnectingGoogle}>{disconnectingGoogle ? t("해제 중") : t("연결 해제")}</button></div></div>
+        {google.calendarEnabled && <details className="google-schedule-create">
+          <summary><CalendarCheck size={16} />{t("새 일정")}</summary>
+          <form onSubmit={createSchedule}>
+            <p>{t("Task는 Google Tasks에, 시간이 정해진 일정은 Calendar에 저장됩니다.")}</p>
+            <label className="google-schedule-title"><span>{t("일정 제목")}</span><input required maxLength={300} value={scheduleDraft.title} onChange={(event) => setScheduleDraft((current) => ({ ...current, title: event.target.value }))} /></label>
+            <label><span>{t("시작")}</span><input required type="datetime-local" value={scheduleDraft.startsAt} onChange={(event) => setScheduleDraft((current) => ({ ...current, startsAt: event.target.value }))} /></label>
+            <label><span>{t("종료")}</span><input required type="datetime-local" min={scheduleDraft.startsAt} value={scheduleDraft.endsAt} onChange={(event) => setScheduleDraft((current) => ({ ...current, endsAt: event.target.value }))} /></label>
+            <label><span>{t("장소(선택)")}</span><input maxLength={500} value={scheduleDraft.location} onChange={(event) => setScheduleDraft((current) => ({ ...current, location: event.target.value }))} /></label>
+            <label className="google-schedule-description"><span>{t("설명(선택)")}</span><textarea rows={3} maxLength={8000} value={scheduleDraft.description} onChange={(event) => setScheduleDraft((current) => ({ ...current, description: event.target.value }))} /></label>
+            <button type="submit" disabled={creatingSchedule || !scheduleDraft.title.trim()}>{creatingSchedule ? t("일정 생성 중") : t("일정 만들기")}</button>
+          </form>
+        </details>}
+      </> : google?.configured ? <div className="integration-service-actions"><div><b>{t("개인 연결")}</b><span>{t("현재 사용자에게만 적용됩니다.")}</span></div><button onClick={connectGoogle}>{t("Google로 연결")}</button></div> : <div className="integration-state-message warning"><AlertTriangle size={17} /><div><b>{t("Google 연결 설정을 확인할 수 없습니다")}</b><p>{t("현재 사용자가 입력할 설정은 없습니다. 상태를 다시 확인해 주세요.")}</p></div><button onClick={onRefresh}>{t("다시 확인")}</button></div>}
     </section>
 
     <section className="integration-service-card slack-service-card" aria-labelledby="personal-slack-heading">

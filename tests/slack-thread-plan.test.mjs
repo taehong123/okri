@@ -14,6 +14,7 @@ const search = compile(await read("lib/slack-mcp-search.ts"), { "./slack-mcp-pla
 const agentSource = await read("lib/slack-mcp-agent.ts");
 const defaults = compile(await read("lib/slack-creation-defaults.ts"));
 const context = compile(await read("lib/slack-mcp-context.ts"));
+const mentions = compile(await read("lib/slack-mentions.ts"));
 const mrkdwn = compile(await read("lib/slack-mrkdwn.ts"));
 const day = "2026-10-19";
 const requested = [
@@ -40,9 +41,9 @@ function proposal(title, id, initiativeId = "growth") {
 }
 
 async function fixture(t) {
-  const state = { session: null, messages: [], posted: [], writes: [], readItems: [], initiatives: [], reviews: new Map(), failConfirm: new Set(), budgetError: false, steps: [] };
+  const state = { members: [], session: null, messages: [], posted: [], writes: [], readItems: [], initiatives: [], reviews: new Map(), failConfirm: new Set(), budgetError: false, steps: [] };
   const db = { prepare: (sql) => ({ bind: (...args) => ({
-    all: async () => ({ results: [] }),
+    all: async () => ({ results: state.members }),
     first: async () => state.session ? { result_json: JSON.stringify(state.session), updated_at: new Date().toISOString() } : null,
     run: async () => { assert.match(sql, /INSERT INTO slack_work_command_operations/); state.session = JSON.parse(args[4]); return { meta: { changes: 1 } }; },
   }) }) };
@@ -90,6 +91,10 @@ async function fixture(t) {
         state.writes.push({ operation: "link", id: item.id, parentId: item.parentId });
         return { structuredContent: { item } };
       });
+      register("create_google_calendar_event", { title: z.string() }, async (args) => {
+        state.writes.push({ kind: "schedule", title: args.title });
+        return { structuredContent: { schedule: { id: "schedule", title: args.title } } };
+      });
       return server;
     } },
     "@/lib/billing": { BillingLimitError: class extends Error {}, assertAiBudget: async () => {
@@ -104,6 +109,7 @@ async function fixture(t) {
     "@/lib/okri-manual": { isOkriManualQuestion: () => false },
     "@/lib/slack-mrkdwn": mrkdwn,
     "@/lib/slack-mcp-context": context,
+    "@/lib/slack-mentions": mentions,
     "@/lib/slack-work-intake": { SlackWorkIntakeError: class extends Error {}, readSlackThread: async () => ({ messages: state.messages, truncated: false, imageFiles: [], imagesTruncated: false }) },
     "@/lib/project-images": {},
     "@/lib/slack-mcp-continuity": continuity,
@@ -348,4 +354,35 @@ test("workspace search finds older, normalized, misspelled and contextual candid
     assert.equal(exact.truncated, false);
     assert.match(exact.instruction, /not automatic placement/);
   } finally { sqlite.close(); }
+});
+
+test("Slack member mentions reach the model as exact linked members and unknown users stay unassigned", async (t) => {
+  const f = await fixture(t);
+  f.members = [{ slackUserId: "U1", memberId: "member-1", displayName: "김하나" }];
+  f.messages.push({ user: "U1", text: "견적서 초안이 필요합니다", ts: "1" });
+  await f.run("<@bot> <@U1> 담당, <@U9> 참조로 알려줘", [(body) => {
+    const input = JSON.parse(body.input[1].content[0].text);
+    assert.equal(input.request, "@김하나 담당, @미연결 Slack 멤버 참조로 알려줘");
+    assert.deepEqual(input.mentionedMembers, [{ memberId: "member-1", displayName: "김하나" }]);
+    assert.equal(input.unresolvedMentionCount, 1);
+    assert.equal(input.thread[0].author, "김하나");
+    return prose("확인했습니다.");
+  }]);
+});
+
+test("a Calendar schedule is never created before a later message approves it", async (t) => {
+  const f = await fixture(t);
+  await f.run("내일 3시 고객 회의 잡아줘", [
+    (body) => {
+      const input = JSON.parse(body.input[1].content[0].text);
+      assert.equal(input.requestedWorkKind, "schedule");
+      assert.equal(input.explicitCreationRequest, false);
+      assert.equal(body.tool_choice, "auto");
+      return response(call("create_google_calendar_event", { title: "고객 회의" }));
+    },
+    (body) => { assert.match(body.input[0].output, /Nothing was created/); return prose("내일 15:00~16:00 고객 회의로 만들까요?"); },
+  ]);
+  assert.equal(f.writes.length, 0);
+  await f.run("응 만들어줘", [response(call("create_google_calendar_event", { title: "고객 회의" })), prose("일정을 만들었습니다.")]);
+  assert.deepEqual(f.writes, [{ kind: "schedule", title: "고객 회의" }]);
 });

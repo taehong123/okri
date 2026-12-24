@@ -543,3 +543,7 @@ Web-only settings and additive external MCP tools persist scope, timing, safe co
 ### 2026-12-23 · Web only — free start and meeting walkthrough
 
 Public meeting example, free sign-in wording, resumable setup shortcuts, account context in AI connections and operator activation counts are web-only. No change to Free entitlements, native navigation, mobile v1, auth or storage. Native activity is excluded from the web funnel.
+
+### 2026-12-24 · Web only — Google Tasks, Calendar schedules and Slack mentions
+
+Google external sync separates OKRI Tasks into Google Tasks and time-bound schedules into Google Calendar events. Slack conversations resolve explicit member mentions to linked OKRI members. Configuration, MCP and Slack confirmation stay web/integration surfaces. Frozen mobile v1 fixtures and native Task semantics are unchanged, and no native UI parity is claimed.

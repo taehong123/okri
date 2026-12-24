@@ -244,6 +244,7 @@ function insertRows(db: D1Database, table: string, columns: string[], rows: Row[
 // These are live foreign-key mappings, never stored in the historical snapshot.
 const LIVE_LINKS = [
   { table: "google_calendar_events", ref: "item_id", target: "items" },
+  { table: "google_task_links", ref: "item_id", target: "items" },
   { table: "kr_data_connections", ref: "kr_item_id", target: "items" },
   { table: "slack_daily_publications", ref: "submission_id", target: "daily_submissions" },
   { table: "slack_automation_deliveries", ref: "item_id", target: "items" },
@@ -310,7 +311,7 @@ export async function restoreWorkspaceBackup(ctx: Context, ownerId: string, id: 
       const validIds = new Set(tables[link.target].map((r) => r.id));
       const detached = live[index + 1].results.filter((r) => r[link.ref] !== null && !validIds.has(r[link.ref])).map((r) => ({
         owner_id: ownerId, table_name: link.table, row_id: r.id,
-        payload: JSON.stringify({ row: r, connectionId: link.table === "google_calendar_events" ? googleConnections.get(r.user_id) ?? null : null }), expires_at: detachedUntil,
+        payload: JSON.stringify({ row: r, connectionId: ["google_calendar_events", "google_task_links"].includes(link.table) ? googleConnections.get(r.user_id) ?? null : null }), expires_at: detachedUntil,
       }));
       statements.push(...insertRows(ctx.DB, "workspace_restore_links", ["owner_id", "table_name", "row_id", "payload", "expires_at"], detached,
         "ON CONFLICT(owner_id, table_name, row_id) DO UPDATE SET payload = excluded.payload, expires_at = excluded.expires_at"));
@@ -322,7 +323,7 @@ export async function restoreWorkspaceBackup(ctx: Context, ownerId: string, id: 
       const rowsById = new Map<string | number | null, Row>();
       const discardedIds: Array<string | number | null> = [];
       const liveRows = live[index + 1].results;
-      const naturalKey = (row: Row) => link.table === "google_calendar_events" ? `${row.user_id}:${row.item_id}`
+      const naturalKey = (row: Row) => ["google_calendar_events", "google_task_links"].includes(link.table) ? `${row.user_id}:${row.item_id}`
         : link.table === "kr_data_connections" ? String(row.kr_item_id)
           : link.table === "slack_daily_publications" ? `${row.submission_id}:${row.channel_id}` : String(row.id);
       const currentKeys = new Set(liveRows.filter((r) => r[link.ref] !== null).map(naturalKey));
@@ -330,7 +331,7 @@ export async function restoreWorkspaceBackup(ctx: Context, ownerId: string, id: 
         const entry = JSON.parse(String(saved.payload)) as { row: Row; connectionId: string | null };
         if (entry.row.owner_id !== ownerId || !validIds.has(entry.row[link.ref])) continue;
         if (currentKeys.has(naturalKey(entry.row))) { discardedIds.push(saved.row_id); continue; }
-        if (link.table === "google_calendar_events" && (!entry.connectionId || googleConnections.get(entry.row.user_id) !== entry.connectionId)) { discardedIds.push(saved.row_id); continue; }
+        if (["google_calendar_events", "google_task_links"].includes(link.table) && (!entry.connectionId || googleConnections.get(entry.row.user_id) !== entry.connectionId)) { discardedIds.push(saved.row_id); continue; }
         if (link.table === "slack_daily_publications" && !members.has(entry.row.member_id)) entry.row.member_id = null;
         rowsById.set(entry.row.id, entry.row);
       }

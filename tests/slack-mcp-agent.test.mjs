@@ -104,10 +104,18 @@ test("Slack MCP agent reuses the authorized MCP server and publishes one updated
   assert.match(agent, /"manage_project", "prepare_work", "capture_item", "create_item", "create_tasks", "list_items"/);
   assert.match(agent, /"trash_task"/);
   assert.match(agent, /never claim that Task deletion is unavailable/);
-  assert.match(agent, /const creationIntent = !manualQuestion && !statusQuestion && !hasTaskRemovalIntent/);
+  assert.match(agent, /const creationIntent = !manualQuestion && !statusQuestion && !scheduleRequest && !hasTaskRemovalIntent/);
   assert.match(agent, /mustProgressCreation \? "required" : "auto"/);
   assert.match(agent, /const maxToolCalls = 18/);
   assert.match(agent, /call create_tasks once per parent group/);
+  assert.match(agent, /resolveSlackMentions/);
+  assert.match(agent, /mentionedMembers, unresolvedMentionCount/);
+  assert.match(agent, /use that exact memberId instead of matching a similar name/);
+  assert.match(agent, /create_google_calendar_event/);
+  assert.match(agent, /sync_google_task/);
+  assert.match(agent, /Task and a time-specific schedule as different objects/);
+  assert.match(agent, /only a later explicit approval may call create_google_calendar_event/);
+  assert.match(agent, /call\.name === "create_google_calendar_event" && !session\?\.answer/);
   assert.match(agent, /Do not ask the user to split or repeat the request/);
   assert.doesNotMatch(agent, /한 번에 처리할 작업이 너무 많습니다/);
   assert.match(agent, /never ask the user to repeat a title or work description/);
@@ -127,7 +135,7 @@ test("Slack MCP agent reuses the authorized MCP server and publishes one updated
   assert.match(agent, /if \(thread\.readFailed\)/);
   assert.ok(agent.indexOf("if (thread.readFailed)") < agent.indexOf("const server = await createOkriServer"));
   assert.ok(agent.indexOf("if (!hasCreationSourceContent && needsMissingThreadSource)") < agent.indexOf("const preparation = await client.request"));
-  assert.match(agent, /slackThreadSourceMessages\(thread\.messages, input\.event\.ts, input\.botUserId, !input\.event\.threadTs\)/);
+  assert.match(agent, /slackThreadSourceMessages\(threadMessages, input\.event\.ts, input\.botUserId, !input\.event\.threadTs\)/);
 });
 
 test("Slack MCP OAuth covers public, private, direct, and group-direct thread history", async () => {

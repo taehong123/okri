@@ -383,11 +383,12 @@ async function waitForRetry(value: string | null) {
   await new Promise((resolve) => setTimeout(resolve, milliseconds));
 }
 
-export async function readSlackThread(token: string, event: SlackWorkIntakeEvent, canvasToken?: string | null, options: { full?: boolean; includeCanvas?: boolean } = {}) {
-  const threadText = (value: string) => options.full ? value.replace(/\r\n?/g, "\n").trim() : cleanSlackText(value);
+export async function readSlackThread(token: string, event: SlackWorkIntakeEvent, canvasToken?: string | null, options: { full?: boolean; includeCanvas?: boolean; preserveMentions?: boolean } = {}) {
+  const boundedText = (value: string) => cleanSlackText(value, options.preserveMentions);
+  const threadText = (value: string) => options.full ? value.replace(/\r\n?/g, "\n").trim() : boundedText(value);
   const rootTs = event.threadTs || event.ts;
   if (!rootTs) {
-    return { messages: [{ user: event.user, text: cleanSlackText(event.text), ts:event.ts }], truncated: false,
+    return { messages: [{ user: event.user, text: boundedText(event.text), ts:event.ts }], truncated: false,
       imageFiles: [] as SlackImageFile[], imagesTruncated: false, canvasCandidateCount: 0, canvasReadCount: 0, attachmentsPresent:false };
   }
   const collected: Array<{ user: string; text: string; botId?: string; ts?: string }> = [];
@@ -512,14 +513,14 @@ export async function readSlackThread(token: string, event: SlackWorkIntakeEvent
     if (huddleCanvasCandidates.size > maxHuddleCanvasCandidates || canvasResults.some((result) => result?.truncated)) truncated = true;
   }
   if (threadReadError && !collected.length && !imageFiles.length) {
-    const channelMainText = event.threadTs ? "" : cleanSlackText(event.text);
+    const channelMainText = event.threadTs ? "" : boundedText(event.text);
     if (channelMainText) {
       collected.push({ user: event.user, text: channelMainText, ts: event.ts });
     } else {
       throw threadReadError;
     }
   }
-  if (!collected.length) collected.push({ user: event.user, text: cleanSlackText(event.text) });
+  if (!collected.length) collected.push({ user: event.user, text: boundedText(event.text) });
 
   let chars = 0;
   const bounded: typeof collected = [];
@@ -865,8 +866,8 @@ async function linkedSlackAuthors(ownerId: string) {
   return new Map(rows.results.map((row) => [row.slackUserId, row.displayName || "Slack 멤버"]));
 }
 
-function cleanSlackText(value: string) {
-  return value.replace(/<@[A-Z0-9]+>/gi, "").replace(/\s+/g, " ").trim().slice(0, 4000);
+function cleanSlackText(value: string, preserveMentions = false) {
+  return (preserveMentions ? value : value.replace(/<@[A-Z0-9]+>/gi, "")).replace(/\s+/g, " ").trim().slice(0, 4000);
 }
 
 function cleanHuddleCanvasText(value: string) {

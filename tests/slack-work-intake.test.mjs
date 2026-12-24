@@ -232,6 +232,18 @@ test("Slack thread reading bounds Huddle Canvas text and marks the context trunc
   assert.equal(thread.messages.at(-1).text.match(/가/g)?.length, 16_000);
 });
 
+test("Slack thread reading preserves mention tokens only for the secure member resolver", async () => {
+  const api = async () => ({ messages: [{ user: "member-a", text: "<@UBOT> <@UOWNER> 담당자로 만들어줘", ts: "1.2" }] });
+  const { readSlackThread } = load(api);
+  const event = { channel: "C1", channelType: "channel", user: "member-a", text: "", ts: "1.2" };
+
+  const ordinary = await readSlackThread("token", event);
+  const resolvable = await readSlackThread("token", event, null, { preserveMentions: true });
+
+  assert.equal(ordinary.messages[0].text, "담당자로 만들어줘");
+  assert.equal(resolvable.messages[0].text, "<@UBOT> <@UOWNER> 담당자로 만들어줘");
+});
+
 test("Slack work draft stops before AI when thread history cannot be read", async () => {
   let modelCalled = false;
   const originalFetch = globalThis.fetch;

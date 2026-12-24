@@ -166,5 +166,12 @@
     "rollbackPlan": "Keep the additive tables on rollback. Older binaries ignore them. Continue retention for collected statistics even while monitoring is disabled.",
     "dataPreservation": "Service roles and 30-day events stay outside customer workspace backups. Cascades remove new records with the account or workspace. No older tables or rows are altered.",
     "reviewedBy": "Codex source review of SQLite foreign keys, isolation and frozen mobile contracts, 2026-12-20"
+  },
+  "drizzle/0090_google_tasks_and_schedules.sql": {
+    "sha256": "2179b3d5b6a5a8634e8b1affe1fb188b49f3920b12f0c9ae0c84ad4189f16ead",
+    "v1Compatibility": "Adds web integration-only Google task links and calendar schedule receipts without changing items or any /api/mobile/v1 field, enum, write path or frozen consumer fixture.",
+    "rollbackPlan": "Leave both additive tables and their records in place if application code rolls back. Older web and native clients ignore them; do not edit historical migrations or delete remote-link receipts.",
+    "dataPreservation": "Only new tables and indexes are created. ON DELETE CASCADE applies solely to a Google Task link after its owning OKRI item is deleted; the migration itself does not update or delete existing records.",
+    "reviewedBy": "Codex review of 2026-10-08, renumbered from unpublished 0066 with identical SQL on 2026-12-24"
   }
 }

@@ -17,6 +17,33 @@ test("daily calendar migration preserves records and enforces bounded JSON array
   db.close();
 });
 
+test("Google Tasks and Calendar schedules migration is LF-only, isolated, and idempotent", async () => {
+  const migration = await readFile(new URL("../drizzle/0090_google_tasks_and_schedules.sql", import.meta.url), "utf8");
+  assert.ok(!migration.includes("\r"));
+  const db = new DatabaseSync(":memory:");
+  try {
+    db.exec("PRAGMA foreign_keys=ON; CREATE TABLE items(id TEXT PRIMARY KEY); INSERT INTO items VALUES('task');");
+    db.exec(migration.replaceAll("--> statement-breakpoint", ""));
+    db.exec(`INSERT INTO google_task_links (id, owner_id, user_id, item_id, task_list_id, google_task_id)
+      VALUES ('link', 'workspace', 'user', 'task', 'list', 'remote-task')`);
+    assert.throws(() => db.exec(`INSERT INTO google_task_links (id, owner_id, user_id, item_id, task_list_id, google_task_id)
+      VALUES ('duplicate', 'workspace', 'user', 'task', 'list', 'other')`));
+    db.exec(`INSERT INTO google_calendar_schedules
+      (id, owner_id, user_id, client_request_id, title, starts_at, ends_at, timezone, google_event_id)
+      VALUES ('schedule', 'workspace', 'user', '00000000-0000-4000-8000-000000000001', 'Planning',
+      '2026-10-08T01:00:00.000Z', '2026-10-08T02:00:00.000Z', 'Asia/Seoul', 'event')`);
+    assert.throws(() => db.exec(`INSERT INTO google_calendar_schedules
+      (id, owner_id, user_id, client_request_id, title, starts_at, ends_at, timezone, google_event_id)
+      VALUES ('duplicate-schedule', 'workspace', 'user', '00000000-0000-4000-8000-000000000001', 'Other',
+      '2026-10-08T03:00:00.000Z', '2026-10-08T04:00:00.000Z', 'Asia/Seoul', 'other-event')`));
+    db.exec("DELETE FROM items WHERE id='task'");
+    assert.equal(db.prepare("SELECT COUNT(*) AS count FROM google_task_links").get().count, 0);
+    assert.equal(db.prepare("SELECT COUNT(*) AS count FROM google_calendar_schedules").get().count, 1);
+  } finally {
+    db.close();
+  }
+});
+
 test("backup trigger migrations use LF and uppercase BEGIN for remote D1", async () => {
   const migration = await readFile(new URL("../drizzle/0036_workspace_backups.sql", import.meta.url), "utf8");
   const attributes = await readFile(new URL("../.gitattributes", import.meta.url), "utf8");

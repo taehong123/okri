@@ -1194,6 +1194,51 @@ export const googleCalendarEvents = sqliteTable(
   ],
 );
 
+export const googleTaskLinks = sqliteTable(
+  "google_task_links",
+  {
+    id: text("id").primaryKey(),
+    ownerId: text("owner_id").notNull(),
+    userId: text("user_id").notNull(),
+    itemId: text("item_id").notNull().references(() => items.id, { onDelete: "cascade" }),
+    taskListId: text("task_list_id").notNull(),
+    googleTaskId: text("google_task_id").notNull(),
+    webViewLink: text("web_view_link").notNull().default(""),
+    syncedAt: text("synced_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  },
+  (table) => [
+    uniqueIndex("idx_google_task_links_item").on(table.ownerId, table.userId, table.itemId),
+    index("idx_google_task_links_owner").on(table.ownerId),
+  ],
+);
+
+export const googleCalendarSchedules = sqliteTable(
+  "google_calendar_schedules",
+  {
+    id: text("id").primaryKey(),
+    ownerId: text("owner_id").notNull(),
+    userId: text("user_id").notNull(),
+    clientRequestId: text("client_request_id").notNull(),
+    title: text("title").notNull(),
+    description: text("description").notNull().default(""),
+    startsAt: text("starts_at").notNull(),
+    endsAt: text("ends_at").notNull(),
+    timezone: text("timezone").notNull(),
+    location: text("location").notNull().default(""),
+    calendarId: text("calendar_id").notNull().default("primary"),
+    googleEventId: text("google_event_id").notNull(),
+    htmlLink: text("html_link").notNull().default(""),
+    source: text("source").notNull().default("web"),
+    syncedAt: text("synced_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+    createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+    updatedAt: text("updated_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  },
+  (table) => [
+    uniqueIndex("idx_google_calendar_schedules_request").on(table.ownerId, table.userId, table.clientRequestId),
+    index("idx_google_calendar_schedules_owner_start").on(table.ownerId, table.startsAt),
+  ],
+);
+
 export const slackConnections = sqliteTable(
   "slack_connections",
   {
@@ -1773,6 +1818,8 @@ export type AiUsageEvent = typeof aiUsageEvents.$inferSelect;
 export type GoogleConnection = typeof googleConnections.$inferSelect;
 export type GoogleOAuthState = typeof googleOAuthStates.$inferSelect;
 export type GoogleCalendarEvent = typeof googleCalendarEvents.$inferSelect;
+export type GoogleTaskLink = typeof googleTaskLinks.$inferSelect;
+export type GoogleCalendarSchedule = typeof googleCalendarSchedules.$inferSelect;
 export type SlackConnection = typeof slackConnections.$inferSelect;
 export type SlackAutomation = typeof slackAutomations.$inferSelect;
 export type SlackAutomationDelivery = typeof slackAutomationDeliveries.$inferSelect;

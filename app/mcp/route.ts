@@ -22,6 +22,8 @@ import { getDailyDashboard } from "@/lib/daily-bot";
 import { MANUAL_SURFACES, readOkriManual } from "@/lib/okri-manual";
 import { assertConcreteWorkInput, isReadOnlyMcpRequest, readWorkContext, reviewTaskGeneralPlacement, WORK_KINDS, WORKFLOW_INSTRUCTIONS } from "@/lib/work-intake";
 import { ProjectReviewError } from "@/lib/project-review";
+import { createGoogleCalendarSchedule, GoogleSyncError, syncItemToGoogleTask } from "@/lib/google-sync";
+import type { GoogleRuntimeEnv } from "@/lib/google-oauth";
 import { cancelMcpProjectReview, confirmMcpProjectReview, confirmMcpProjectReviewFromCreateItem,
   LEGACY_MCP_CREATE_ITEM_CONFIRM_PREFIX, MCP_CREATE_ITEM_CONFIRM_PREFIX, mcpProjectConfirmationSchema,
   readMcpProjectReview, stageMcpProjectReview } from "@/lib/project-review-mcp";
@@ -601,6 +603,69 @@ export async function createOkriServer(authorization: RequestAuthorization, orig
       structuredContent: { rules },
       content: [{ type: "text", text: "Returned the active OKRI workspace rules." }],
     }),
+  );
+
+  server.registerTool(
+    "create_google_calendar_event",
+    {
+      title: "Create a confirmed schedule in Google Calendar",
+      description: "Create a time-specific schedule in the current user's connected Google Calendar. This is for meetings, appointments, and time blocks, never an OKRI Task deadline. Before calling, show the exact title, start, end, timezone, and optional location in the conversation and obtain the user's explicit confirmation. Never call on the first ambiguous request, and never invent times, attendees, or locations.",
+      inputSchema: {
+        request_id: z.string().uuid().describe("A fresh idempotency UUID. Reuse it unchanged when retrying the exact same confirmed schedule."),
+        title: z.string().trim().min(1).max(300),
+        description: z.string().max(8000).optional(),
+        starts_at: z.iso.datetime({ offset: true }).describe("RFC3339 start time with an explicit UTC offset"),
+        ends_at: z.iso.datetime({ offset: true }).describe("RFC3339 end time with an explicit UTC offset"),
+        timezone: z.string().min(1).max(80).describe("IANA timezone such as Asia/Seoul"),
+        location: z.string().max(500).optional(),
+        confirmed: z.literal(true).describe("True only after the user explicitly confirms the exact schedule in this conversation"),
+      },
+      outputSchema: { schedule: z.object({ id: z.string(), title: z.string(), startsAt: z.string(), endsAt: z.string(), timezone: z.string(), htmlLink: z.string() }) },
+      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
+    },
+    async ({ request_id, title, description, starts_at, ends_at, timezone, location }) => {
+      try {
+        const schedule = await createGoogleCalendarSchedule({
+          ownerId,
+          userId: authorization.userId,
+          clientRequestId: request_id,
+          title,
+          description,
+          startsAt: starts_at,
+          endsAt: ends_at,
+          timezone,
+          location,
+          source: "mcp",
+          runtime: env as unknown as GoogleRuntimeEnv,
+        });
+        const output = { id: schedule.id, title: schedule.title, startsAt: schedule.startsAt, endsAt: schedule.endsAt, timezone: schedule.timezone, htmlLink: schedule.htmlLink };
+        return { structuredContent: { schedule: output }, content: [{ type: "text", text: `Created the confirmed schedule "${schedule.title}" in Google Calendar.` }] };
+      } catch (error) {
+        if (!(error instanceof GoogleSyncError)) throw error;
+        return { isError: true, content: [{ type: "text", text: JSON.stringify({ error: error.message, code: error.code }) }] };
+      }
+    },
+  );
+
+  server.registerTool(
+    "sync_google_task",
+    {
+      title: "Sync an existing OKRI Task to Google Tasks",
+      description: "Create or update one existing OKRI Task in the current user's Google Tasks list. Use only when the user explicitly asks to send or sync that Task to Google Tasks. A dated Task remains a Google Task, not a Calendar event.",
+      inputSchema: { item_id: z.string().uuid() },
+      outputSchema: { task: z.object({ itemId: z.string(), syncedAt: z.string(), webViewLink: z.string() }) },
+      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
+    },
+    async ({ item_id }) => {
+      try {
+        const link = await syncItemToGoogleTask({ ownerId, userId: authorization.userId, itemId: item_id, runtime: env as unknown as GoogleRuntimeEnv });
+        const output = { itemId: link.itemId, syncedAt: link.syncedAt, webViewLink: link.webViewLink };
+        return { structuredContent: { task: output }, content: [{ type: "text", text: "Synced the requested OKRI Task to Google Tasks." }] };
+      } catch (error) {
+        if (!(error instanceof GoogleSyncError)) throw error;
+        return { isError: true, content: [{ type: "text", text: JSON.stringify({ error: error.message, code: error.code }) }] };
+      }
+    },
   );
 
   server.registerTool(

@@ -2057,6 +2057,16 @@ button:active:not(:disabled) { transform: translateY(1px); }
 .integration-service-actions span { color: var(--muted); font-size: var(--type-meta); }
 .integration-service-actions button, .integration-state-message button, .integration-step-action button { min-height: var(--control-height); flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 11px; border: 1px solid var(--button-primary-bg); border-radius: var(--radius-control); background: var(--button-primary-bg); color: var(--button-primary-fg); font-size: var(--type-label); font-weight: 700; cursor: pointer; }
 .integration-service-actions .secondary-danger, .integration-step-action .secondary-danger { border-color: var(--border-default); background: var(--bg-raised); color: var(--red); }
+.integration-action-buttons { display: flex !important; grid-auto-flow: column; align-items: center; gap: var(--space-2) !important; }
+.google-schedule-create { border-top: 1px solid var(--border-default); }
+.google-schedule-create > summary { min-height: var(--control-height); display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3) 0; color: var(--text-primary); font-size: var(--type-label); font-weight: 700; cursor: pointer; }
+.google-schedule-create > form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); padding: 0 0 var(--space-2); }
+.google-schedule-create > form > p { grid-column: 1 / -1; margin: 0; color: var(--text-secondary); font-size: var(--type-label); }
+.google-schedule-create label { min-width: 0; display: grid; gap: var(--space-1); }
+.google-schedule-create label > span { color: var(--text-secondary); font-size: var(--type-label); font-weight: 650; }
+.google-schedule-create input, .google-schedule-create textarea { width: 100%; padding: var(--space-2) var(--space-3); border: 1px solid var(--border-control); border-radius: var(--radius-control); background: var(--input-bg); color: var(--input-fg); font: inherit; }
+.google-schedule-title, .google-schedule-description { grid-column: 1 / -1; }
+.google-schedule-create button[type="submit"] { grid-column: 1 / -1; justify-self: end; min-height: var(--control-height); padding: 0 var(--space-3); border: 1px solid var(--button-primary-bg); border-radius: var(--radius-control); background: var(--button-primary-bg); color: var(--button-primary-fg); font-size: var(--type-label); font-weight: 700; cursor: pointer; }
 .integration-state-message { min-height: 66px; display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 12px 14px; border: 1px solid var(--border-default); border-radius: var(--radius-container); background: var(--bg-surface); color: var(--orange-fg); }
 .integration-state-message.error { border-color: var(--border-default); background: var(--bg-surface); color: var(--danger-fg); }
 .integration-state-message b { color: currentColor; font-size: var(--type-body); }
@@ -2902,6 +2912,11 @@ button.okr-tree-row:focus-visible, .okr-tree-open-detail:focus-visible, .okr-tre
   .integration-status-badge { grid-column: 2; justify-self: start; min-height: 28px; }
   .integration-service-actions { align-items: stretch; flex-direction: column; }
   .integration-service-actions button { width: 100%; min-height: 44px; }
+  .integration-action-buttons { width: 100%; grid-auto-flow: row; }
+  .google-schedule-create > summary { min-height: 44px; }
+  .google-schedule-create > form { grid-template-columns: minmax(0, 1fr); }
+  .google-schedule-create > form > p, .google-schedule-title, .google-schedule-description, .google-schedule-create button[type="submit"] { grid-column: 1; }
+  .google-schedule-create button[type="submit"] { width: 100%; min-height: 44px; }
   .integration-state-message { grid-template-columns: 22px minmax(0, 1fr); align-items: start; }
   .integration-state-message button { grid-column: 1 / -1; width: 100%; min-height: 44px; }
   .slack-one-button-connect { align-items: stretch; flex-direction: column; padding: 14px; }
@@ -3254,6 +3269,7 @@ button.okr-tree-row:focus-visible, .okr-tree-open-detail:focus-visible, .okr-tre
   .scrum-toolbar > div > button.primary-action,
   .daily-new-task button,
   .integration-service-actions button,
+  .google-schedule-create button[type="submit"],
   .integration-state-message button,
   .integration-step-action button,
   .slack-primary-action,

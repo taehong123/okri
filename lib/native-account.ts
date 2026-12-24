@@ -8,7 +8,7 @@ export function accountDeletionStatements(db: D1Database, userId: string, ownedI
     AND NOT EXISTS (SELECT 1 FROM workspaces WHERE owner_user_id=? AND id NOT IN (SELECT value FROM json_each(?)))
     AND NOT EXISTS (SELECT 1 FROM json_each(?) e LEFT JOIN workspaces w ON w.id=e.value WHERE w.id IS NULL OR w.owner_user_id != ?)`)
     .bind(guardId, userId, userId, userId, expected, expected, userId)];
-  const ownerTables = ["google_calendar_events", "google_connections", "google_oauth_states", "slack_connections", "slack_oauth_states",
+  const ownerTables = ["google_calendar_events", "google_task_links", "google_calendar_schedules", "google_connections", "google_oauth_states", "slack_connections", "slack_oauth_states",
     "ai_usage_events", "activity_log", "routine_completions", "routine_property_definitions", "routines",
     "integration_client_rate_limits", "integration_client_upserts", "ticket_client_products", "ticket_clients", "client_products", "clients",
     "checklist_items", "item_property_values", "item_assignments", "project_hidden_properties", "project_documents", "project_templates",
@@ -20,7 +20,7 @@ export function accountDeletionStatements(db: D1Database, userId: string, ownedI
     statements.push(db.prepare("DELETE FROM workspaces WHERE id=? AND owner_user_id=?").bind(id, userId));
   }
   for (const table of ["native_sessions", "native_auth_codes", "integration_tokens", "assistant_drafts", "mcp_oauth_approvals",
-    "google_calendar_events", "google_connections", "google_oauth_states", "slack_oauth_states", "billing_sessions", "billing_notifications", "user_workspace_preferences"]) {
+    "google_calendar_events", "google_task_links", "google_calendar_schedules", "google_connections", "google_oauth_states", "slack_oauth_states", "billing_sessions", "billing_notifications", "user_workspace_preferences"]) {
     statements.push(db.prepare(`DELETE FROM ${table} WHERE user_id=?`).bind(userId));
   }
   statements.push(db.prepare("DELETE FROM mcp_oauth_codes WHERE json_valid(authorization_json) AND json_extract(authorization_json,'$.userId')=?").bind(userId));

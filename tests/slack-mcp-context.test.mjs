@@ -47,3 +47,12 @@ test("missing Slack thread messages state that nothing was saved", () => {
   assert.match(context.missingSlackThreadSourceMessage(true), /아무 업무도 저장하지 않았습니다/);
   assert.match(context.missingSlackThreadSourceMessage(false), /같은 메시지에서 @OKRI/);
 });
+
+test("Schedule requests stay separate from Tasks that only mention a meeting", () => {
+  for (const value of ["내일 3시 회의 잡아줘", "회의 내일 3시에 잡아줘", "금요일 10시 일정 등록해줘", "schedule a meeting tomorrow at 3pm"]) {
+    assert.equal(context.hasSlackScheduleIntent(value), true, value);
+  }
+  for (const value of ["회의 내용 정리해줘", "회의 준비 태스크 만들어줘", "회의에서 나온 업무 등록해줘", "일정 확인해줘", "프로젝트 일정 추가해줘"]) {
+    assert.equal(context.hasSlackScheduleIntent(value), false, value);
+  }
+});

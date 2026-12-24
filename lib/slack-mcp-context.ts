@@ -41,6 +41,19 @@ export function missingSlackThreadSourceMessage(hasThreadTs: boolean) {
     : "Slack 채널 본문에 처리할 구체적인 업무 내용이 없어 아무 업무도 저장하지 않았습니다. 본문에 업무 내용을 적고 같은 메시지에서 @OKRI를 불러 주세요.";
 }
 
+const SCHEDULE_NOUN = "(?:일정|회의|미팅|약속|시간\\s*블록|캘린더)";
+const SCHEDULE_REQUEST = new RegExp([
+  `${SCHEDULE_NOUN}(?:을|를|으로|로|도|에)?\\s*(?:(?:하나|좀|새로)\\s*)?(?:생성|만들|등록|추가)`,
+  `${SCHEDULE_NOUN}[^\\n]{0,28}(?:잡아|잡자)`,
+  "\\bschedule\\s+(?:a|an|the)\\b|\\b(?:create|add|book)\\b[^\\n]{0,28}\\b(?:calendar\\s+event|meeting|appointment)\\b",
+].join("|"), "iu");
+
+/** A time-bound schedule, not a Task that merely mentions a meeting. */
+export function hasSlackScheduleIntent(value: string) {
+  return SCHEDULE_REQUEST.test(normalizeSlackText(value))
+    && !/(?:태스크|테스크|업무|프로젝트|루틴|\btasks?\b|\bprojects?\b|\broutines?\b)/iu.test(value);
+}
+
 function normalizeSlackText(value: string) {
   return value.replace(/<@[A-Z0-9]+>/gi, "").replace(/\s+/g, " ").trim().slice(0, 4_000);
 }

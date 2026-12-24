@@ -160,6 +160,23 @@ test("OAuth URLs stay HTTPS behind the production proxy", async () => {
   assert.equal(slack.redirectWithSlackStatus(proxied, "/?settings=workspace", "setup_required").headers.get("location"), "https://okri.ai/?settings=workspace&slack=setup_required");
 });
 
+test("Google integration separates Tasks from time-bound Calendar events", async () => {
+  const [page, taskRoute, calendarRoute, mcpRoute] = await Promise.all([
+    readFile(new URL("../app/page.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/api/google/task/route.ts", import.meta.url), "utf8"),
+    readFile(new URL("../app/api/google/calendar-event/route.ts", import.meta.url), "utf8"),
+    readFile(new URL("../app/mcp/route.ts", import.meta.url), "utf8"),
+  ]);
+  assert.match(page, /Google Calendar · Tasks/);
+  assert.match(page, /\/api\/google\/task/);
+  assert.match(page, /Google Tasks에 보내기/);
+  assert.match(page, /새 일정/);
+  assert.match(taskRoute, /syncItemToGoogleTask/);
+  assert.match(calendarRoute, /createGoogleCalendarSchedule/);
+  assert.match(mcpRoute, /create_google_calendar_event/);
+  assert.match(mcpRoute, /sync_google_task/);
+});
+
 test("ships product metadata and removes starter assets", async () => {
   const [layout, page, globals, bootstrapRoute, itemRoute, workspaceRoute, integrationRoute, okrOrganizeRoute, okrPlanRoute, slackAuthRoute, slackDisconnectRoute, slackAutomationRoute, slackAutomationTestRoute, slackAutomation, paceData, googleSession, googleSignInRoute, googleCallbackRoute, logoutRoute, packageJson, avatarRoute, schema, hosting, mcpRoute, mcpOAuth, protectedResourceRoute, authorizationServerRoute, oauthRegisterRoute, oauthAuthorizeRoute, oauthTokenRoute] = await Promise.all([
     readFile(new URL("../app/layout.tsx", import.meta.url), "utf8"),

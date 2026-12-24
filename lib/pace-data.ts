@@ -20,9 +20,11 @@ import {
   authIdentities,
   checklistItems,
   dailyScrums,
+  googleCalendarSchedules,
   googleCalendarEvents,
   googleConnections,
   googleOAuthStates,
+  googleTaskLinks,
   itemAssignments,
   itemPropertyValues,
   items,
@@ -1237,6 +1239,8 @@ async function migrateIdentityAndInvitations(d1: RuntimeEnv["DB"]) {
     d1.prepare("UPDATE google_connections SET user_id = ? WHERE user_id = ?").bind(canonicalPodongUserId, duplicateWorkspaceId),
     d1.prepare("UPDATE google_oauth_states SET user_id = ? WHERE user_id = ?").bind(canonicalPodongUserId, duplicateWorkspaceId),
     d1.prepare("UPDATE google_calendar_events SET user_id = ? WHERE user_id = ?").bind(canonicalPodongUserId, duplicateWorkspaceId),
+    d1.prepare("UPDATE google_task_links SET user_id = ? WHERE user_id = ?").bind(canonicalPodongUserId, duplicateWorkspaceId),
+    d1.prepare("UPDATE google_calendar_schedules SET user_id = ? WHERE user_id = ?").bind(canonicalPodongUserId, duplicateWorkspaceId),
     d1.prepare("UPDATE slack_connections SET user_id = ? WHERE user_id = ?").bind(canonicalPodongUserId, duplicateWorkspaceId),
     d1.prepare("UPDATE slack_oauth_states SET user_id = ? WHERE user_id = ?").bind(canonicalPodongUserId, duplicateWorkspaceId),
     d1.prepare("DELETE FROM user_workspace_preferences WHERE user_id = ?").bind(duplicateWorkspaceId),
@@ -1523,6 +1527,7 @@ export async function cleanupWorkspaceExecutionData(ownerId: string, createdByUs
   await getDb().delete(projectHiddenProperties).where(eq(projectHiddenProperties.ownerId, ownerId));
   await getDb().delete(itemPropertyValues).where(eq(itemPropertyValues.ownerId, ownerId));
   await getDb().delete(googleCalendarEvents).where(eq(googleCalendarEvents.ownerId, ownerId));
+  await getDb().delete(googleTaskLinks).where(eq(googleTaskLinks.ownerId, ownerId));
   await getDb().delete(activityLog).where(eq(activityLog.ownerId, ownerId));
   await getDb().delete(dailyScrums).where(eq(dailyScrums.ownerId, ownerId));
   await getDb().delete(routineCompletions).where(eq(routineCompletions.ownerId, ownerId));
@@ -1555,6 +1560,7 @@ async function archiveWorkspaceExecutionData(ownerId: string, createdByUserId: s
     hiddenPropertyRows,
     checklistRows,
     calendarEventRows,
+    googleTaskLinkRows,
     activityRows,
     scrumRows,
     routineCompletionRows,
@@ -1567,6 +1573,7 @@ async function archiveWorkspaceExecutionData(ownerId: string, createdByUserId: s
     getDb().select().from(projectHiddenProperties).where(eq(projectHiddenProperties.ownerId, ownerId)),
     getDb().select().from(checklistItems).where(eq(checklistItems.ownerId, ownerId)),
     getDb().select().from(googleCalendarEvents).where(eq(googleCalendarEvents.ownerId, ownerId)),
+    getDb().select().from(googleTaskLinks).where(eq(googleTaskLinks.ownerId, ownerId)),
     getDb().select().from(activityLog).where(eq(activityLog.ownerId, ownerId)),
     getDb().select().from(dailyScrums).where(eq(dailyScrums.ownerId, ownerId)),
     getDb().select().from(routineCompletions).where(eq(routineCompletions.ownerId, ownerId)),
@@ -1590,6 +1597,7 @@ async function archiveWorkspaceExecutionData(ownerId: string, createdByUserId: s
         projectHiddenProperties: hiddenPropertyRows,
         checklistItems: checklistRows,
         googleCalendarEvents: calendarEventRows,
+        googleTaskLinks: googleTaskLinkRows,
         activityLog: activityRows,
         dailyScrums: scrumRows,
         routineCompletions: routineCompletionRows,
@@ -1674,6 +1682,7 @@ type WorkspaceCleanupArchive = {
   projectHiddenProperties: Array<typeof projectHiddenProperties.$inferInsert>;
   checklistItems: Array<typeof checklistItems.$inferInsert>;
   googleCalendarEvents: Array<typeof googleCalendarEvents.$inferInsert>;
+  googleTaskLinks: Array<typeof googleTaskLinks.$inferInsert>;
   activityLog: Array<typeof activityLog.$inferInsert>;
   dailyScrums: Array<typeof dailyScrums.$inferInsert>;
   routineCompletions: Array<typeof routineCompletions.$inferInsert>;
@@ -1707,6 +1716,7 @@ export async function restoreTrashRecord(ownerId: string, id: string) {
     payload.projectHiddenProperties?.length ? getDb().insert(projectHiddenProperties).values(payload.projectHiddenProperties).onConflictDoNothing() : Promise.resolve(),
     payload.checklistItems?.length ? getDb().insert(checklistItems).values(payload.checklistItems).onConflictDoNothing() : Promise.resolve(),
     payload.googleCalendarEvents?.length ? getDb().insert(googleCalendarEvents).values(payload.googleCalendarEvents).onConflictDoNothing() : Promise.resolve(),
+    payload.googleTaskLinks?.length ? getDb().insert(googleTaskLinks).values(payload.googleTaskLinks).onConflictDoNothing() : Promise.resolve(),
     payload.activityLog?.length ? getDb().insert(activityLog).values(payload.activityLog).onConflictDoNothing() : Promise.resolve(),
     payload.dailyScrums?.length ? getDb().insert(dailyScrums).values(payload.dailyScrums).onConflictDoNothing() : Promise.resolve(),
     payload.routineCompletions?.length ? getDb().insert(routineCompletions).values(payload.routineCompletions).onConflictDoNothing() : Promise.resolve(),
@@ -2031,6 +2041,7 @@ export async function deleteGoogleConnection(ownerId: string, userId: string) {
 }
 
 export function serializeGoogleConnection(connection: GoogleConnection | null, configured: boolean) {
+  const scopes = new Set((connection?.scope ?? "").split(/[\s,]+/u).filter(Boolean));
   return {
     configured,
     connected: Boolean(connection),
@@ -2039,7 +2050,111 @@ export function serializeGoogleConnection(connection: GoogleConnection | null, c
     scope: connection?.scope ?? "",
     connectedAt: connection?.connectedAt ?? null,
     updatedAt: connection?.updatedAt ?? null,
+    calendarEnabled: scopes.has("https://www.googleapis.com/auth/calendar.events"),
+    tasksEnabled: scopes.has("https://www.googleapis.com/auth/tasks"),
   };
+}
+
+export async function getGoogleTaskLink(ownerId: string, userId: string, itemId: string) {
+  await ensureSchema();
+  const [link] = await getDb()
+    .select()
+    .from(googleTaskLinks)
+    .where(and(eq(googleTaskLinks.ownerId, ownerId), eq(googleTaskLinks.userId, userId), eq(googleTaskLinks.itemId, itemId)))
+    .limit(1);
+  return link ?? null;
+}
+
+export async function saveGoogleTaskLink(input: {
+  ownerId: string;
+  userId: string;
+  itemId: string;
+  taskListId: string;
+  googleTaskId: string;
+  webViewLink: string;
+}) {
+  await ensureSchema();
+  const syncedAt = new Date().toISOString();
+  const values = {
+    taskListId: input.taskListId,
+    googleTaskId: input.googleTaskId,
+    webViewLink: input.webViewLink,
+    syncedAt,
+  };
+  const [link] = await getDb()
+    .insert(googleTaskLinks)
+    .values({
+      id: crypto.randomUUID(),
+      ownerId: input.ownerId,
+      userId: input.userId,
+      itemId: input.itemId,
+      ...values,
+    })
+    .onConflictDoUpdate({
+      target: [googleTaskLinks.ownerId, googleTaskLinks.userId, googleTaskLinks.itemId],
+      set: values,
+    })
+    .returning();
+  return link;
+}
+
+export async function getGoogleCalendarScheduleByRequest(ownerId: string, userId: string, clientRequestId: string) {
+  await ensureSchema();
+  const [schedule] = await getDb()
+    .select()
+    .from(googleCalendarSchedules)
+    .where(and(
+      eq(googleCalendarSchedules.ownerId, ownerId),
+      eq(googleCalendarSchedules.userId, userId),
+      eq(googleCalendarSchedules.clientRequestId, clientRequestId),
+    ))
+    .limit(1);
+  return schedule ?? null;
+}
+
+export async function saveGoogleCalendarSchedule(input: {
+  ownerId: string;
+  userId: string;
+  clientRequestId: string;
+  title: string;
+  description: string;
+  startsAt: string;
+  endsAt: string;
+  timezone: string;
+  location: string;
+  calendarId: string;
+  googleEventId: string;
+  htmlLink: string;
+  source: string;
+}) {
+  await ensureSchema();
+  const now = new Date().toISOString();
+  const [schedule] = await getDb()
+    .insert(googleCalendarSchedules)
+    .values({
+      id: crypto.randomUUID(),
+      ownerId: input.ownerId,
+      userId: input.userId,
+      clientRequestId: input.clientRequestId,
+      title: input.title,
+      description: input.description,
+      startsAt: input.startsAt,
+      endsAt: input.endsAt,
+      timezone: input.timezone,
+      location: input.location,
+      calendarId: input.calendarId,
+      googleEventId: input.googleEventId,
+      htmlLink: input.htmlLink,
+      source: input.source,
+      syncedAt: now,
+      createdAt: now,
+      updatedAt: now,
+    })
+    .onConflictDoNothing({
+      target: [googleCalendarSchedules.ownerId, googleCalendarSchedules.userId, googleCalendarSchedules.clientRequestId],
+    })
+    .returning();
+  return schedule ?? getGoogleCalendarScheduleByRequest(input.ownerId, input.userId, input.clientRequestId);
 }
 
 export async function getGoogleCalendarEvent(ownerId: string, userId: string, itemId: string) {
@@ -3158,6 +3273,8 @@ async function permanentlyDeleteWorkspace(id: string) {
   const groupRows = await getDb().select({ id: workspaceGroups.id }).from(workspaceGroups).where(eq(workspaceGroups.workspaceId, id));
   if (groupRows.length) await getDb().delete(workspaceGroupMembers).where(inArray(workspaceGroupMembers.groupId, groupRows.map((group) => group.id)));
   await getDb().delete(googleCalendarEvents).where(eq(googleCalendarEvents.ownerId, id));
+  await getDb().delete(googleTaskLinks).where(eq(googleTaskLinks.ownerId, id));
+  await getDb().delete(googleCalendarSchedules).where(eq(googleCalendarSchedules.ownerId, id));
   await getDb().delete(googleConnections).where(eq(googleConnections.ownerId, id));
   await getDb().delete(googleOAuthStates).where(eq(googleOAuthStates.ownerId, id));
   await getDb().delete(slackAutomationDeliveries).where(eq(slackAutomationDeliveries.ownerId, id));
@@ -5030,6 +5147,7 @@ export async function permanentlyDeleteTrashedItems(ownerId: string, userId: str
   await d1.batch([
     d1.prepare(`DELETE FROM activity_log WHERE owner_id = ? AND item_id IN (${placeholders})`).bind(ownerId, ...affectedIds),
     d1.prepare(`DELETE FROM google_calendar_events WHERE owner_id = ? AND item_id IN (${placeholders})`).bind(ownerId, ...affectedIds),
+    d1.prepare(`DELETE FROM google_task_links WHERE owner_id = ? AND item_id IN (${placeholders})`).bind(ownerId, ...affectedIds),
     d1.prepare(`DELETE FROM checklist_items WHERE owner_id = ? AND task_id IN (${placeholders})`).bind(ownerId, ...affectedIds),
     d1.prepare(`DELETE FROM item_property_values WHERE owner_id = ? AND item_id IN (${placeholders})`).bind(ownerId, ...affectedIds),
     d1.prepare(`DELETE FROM item_assignments WHERE owner_id = ? AND item_id IN (${placeholders})`).bind(ownerId, ...affectedIds),

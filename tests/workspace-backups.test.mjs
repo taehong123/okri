@@ -29,6 +29,7 @@ const displayMigration = await readFile(new URL("../drizzle/0086_metric_display.
 const iterationMigration = await readFile(new URL("../drizzle/0087_daily_iteration_boards.sql", import.meta.url), "utf8");
 const performanceSchema = JSON.parse(await readFile(new URL("../drizzle/meta/0078_snapshot.json", import.meta.url), "utf8"));
 const awaitTaskGoalMigration = await readFile(new URL("../drizzle/0076_project_task_goals.sql", import.meta.url), "utf8");
+const googleTaskMigration = await readFile(new URL("../drizzle/0090_google_tasks_and_schedules.sql", import.meta.url), "utf8");
 
 function fixture() {
   const sqlite = new DatabaseSync(":memory:");
@@ -58,6 +59,7 @@ function fixture() {
   sqlite.exec(metricLedgerMigration);
   sqlite.exec(displayMigration);
   sqlite.exec(iterationMigration);
+  sqlite.exec(googleTaskMigration.replaceAll("--> statement-breakpoint", ""));
   const d1 = {
     prepare(sql) {
       return { sql, params: [], bind(...params) { return { ...this, params }; },
@@ -111,6 +113,7 @@ function fixture() {
     INSERT INTO daily_task_snapshots (id,owner_id,submission_id,task_title) VALUES ('daily-task','w','submission','Old title');
     INSERT INTO google_connections (id,owner_id,user_id,encrypted_refresh_token) VALUES ('google','w','u','secret-refresh-token');
     INSERT INTO google_calendar_events (id,owner_id,user_id,item_id,google_event_id) VALUES ('event','w','u','task','gcal-event');
+    INSERT INTO google_task_links (id,owner_id,user_id,item_id,task_list_id,google_task_id) VALUES ('task-link','w','u','task','okri-list','google-task');
     INSERT INTO kr_data_connections (id,owner_id,kr_item_id,name,endpoint_url,target_value) VALUES ('kr-link','w','project','Metric','https://metrics.example.com/?key=secret',100);
     INSERT INTO slack_daily_publications (id,owner_id,member_id,submission_id,scrum_date,channel_id,slack_message_ts) VALUES ('publication','w','member','submission','2026-09-01','channel','original-ts');
     INSERT INTO integration_tokens (id,workspace_id,user_id,name,token_hash,token_prefix) VALUES ('token','w','u','MCP','secret-hash','prefix');
@@ -187,6 +190,7 @@ test("restore replaces all business tables atomically, preserves live links, per
     UPDATE daily_iteration_boards SET days_json='{}', version=5 WHERE owner_id='w';
     INSERT INTO items (id,owner_id,kind,title) VALUES ('new-task','w','task','New task');
     UPDATE google_calendar_events SET google_event_id='latest-external-event' WHERE id='event';
+    UPDATE google_task_links SET google_task_id='latest-google-task' WHERE id='task-link';
     UPDATE slack_daily_publications SET slack_message_ts='latest-ts' WHERE id='publication';
     UPDATE workspace_groups SET name='Current group' WHERE id='group';
     UPDATE integration_tokens SET revoked_at=CURRENT_TIMESTAMP WHERE id='token';
@@ -204,6 +208,7 @@ test("restore replaces all business tables atomically, preserves live links, per
   assert.equal(f.sqlite.prepare("SELECT title FROM items WHERE id='unrelated'").get().title, "Other workspace");
   assert.equal(f.sqlite.prepare("SELECT name FROM workspace_groups").get().name, "Current group");
   assert.equal(f.sqlite.prepare("SELECT google_event_id FROM google_calendar_events").get().google_event_id, "latest-external-event");
+  assert.equal(f.sqlite.prepare("SELECT google_task_id FROM google_task_links").get().google_task_id, "latest-google-task");
   assert.equal(f.sqlite.prepare("SELECT slack_message_ts FROM slack_daily_publications").get().slack_message_ts, "latest-ts");
   assert.ok(f.sqlite.prepare("SELECT revoked_at FROM integration_tokens").get().revoked_at);
   assert.equal(f.sqlite.prepare("SELECT id FROM item_assignments WHERE id='assignee'").get(), undefined);

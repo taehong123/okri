@@ -35,7 +35,7 @@ async function fixture(t) {
     sql.exec(`CREATE TABLE ${table.name} (${columns.join(",")})`);
     for (const index of Object.values(table.indexes)) sql.exec(`CREATE ${index.isUnique ? "UNIQUE " : ""}INDEX ${index.name} ON ${table.name} (${index.columns})${index.where ? ` WHERE ${index.where}` : ""}`);
   }
-  for (const path of ["0057_work_documents.sql"]) sql.exec((await read(`../drizzle/${path}`)).replaceAll("--> statement-breakpoint", ""));
+  for (const path of ["0057_work_documents.sql", "0090_google_tasks_and_schedules.sql"]) sql.exec((await read(`../drizzle/${path}`)).replaceAll("--> statement-breakpoint", ""));
   let beforeBatch;
   const db = {
     prepare(query) {
